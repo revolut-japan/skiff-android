@@ -29,6 +29,11 @@ class EndToEndTest {
     private fun snap(name: String) { Thread.sleep(1200); ui.takeScreenshot(File(ctx.getExternalFilesDir(null), "%02d-%s.png".format(++shot, name))) }
     private fun text(t: String, ms: Long = 20_000) = ui.wait(Until.findObject(By.textContains(t)), ms) ?: run { snap("missing"); throw AssertionError("not on screen: $t") }
     private fun desc(t: String, ms: Long = 20_000) = ui.wait(Until.findObject(By.desc(t)), ms) ?: run { snap("missing"); throw AssertionError("not on screen: $t") }
+    /** Live updates can recycle a node between finding and clicking it. */
+    private fun tap(find: () -> androidx.test.uiautomator.UiObject2) {
+        repeat(5) { try { find().click(); return } catch (e: androidx.test.uiautomator.StaleObjectException) { Thread.sleep(300) } }
+        throw AssertionError("node kept going stale")
+    }
     private fun until(what: String, ms: Long = 40_000, f: () -> Boolean) {
         val end = System.currentTimeMillis() + ms
         while (!f()) { if (System.currentTimeMillis() > end) { snap("timeout"); throw AssertionError("timed out: $what") }; Thread.sleep(300) }
@@ -52,15 +57,15 @@ class EndToEndTest {
         val m = Monitor.states.value["a"]!!.metrics!!
         assertTrue(m.memTotalKb > 0 && m.disk > 0 && m.procs.isNotEmpty() && m.nics.isNotEmpty())
 
-        text("测试服务器").click(); text("运行时间"); snap("detail")
+        tap { text("测试服务器") }; text("运行时间"); snap("detail")
         ui.swipe(ui.displayWidth / 2, ui.displayHeight * 3 / 4, ui.displayWidth / 2, ui.displayHeight / 5, 20); snap("detail-charts")
         ui.pressBack()
 
-        desc("Docker").click(); text("skiff-web"); snap("docker")
-        text("日志").click(); text("hello-log"); snap("logs")
+        tap { desc("Docker") }; text("skiff-web"); snap("docker")
+        tap { text("日志") }; text("hello-log"); snap("logs")
         ui.pressBack(); text("skiff-web"); ui.pressBack()
 
-        desc("打开终端").click()
+        tap { desc("打开终端") }
         until("shell online") { Sessions.current?.status == Status.ONLINE }
         Thread.sleep(1500)
         ui.findObject(By.desc("terminal")).click(); Thread.sleep(1500)
@@ -85,7 +90,7 @@ class EndToEndTest {
         // threshold alert
         Store.update { d -> d.copy(servers = d.servers.map { if (it.id == "a") it.copy(alert = AlertCfg(true, 99, 1, 99)) else it }) }
         until("alert") { ctx.getSystemService(NotificationManager::class.java).activeNotifications.any { it.tag == "a:mem" } }
-        desc("Docker"); text("告警").click(); text("告警设置"); snap("alert"); ui.pressBack()
+        desc("Docker"); tap { text("告警") }; text("告警设置"); snap("alert"); ui.pressBack()
 
         // a different host key must be refused
         val real = Store.now.hostKeys.getValue(a.hostAlias)
@@ -99,7 +104,7 @@ class EndToEndTest {
         assertTrue("$bad", bad != null && "登录失败" in SshLink.explain(bad))
 
         ins.runOnMainSync { Nav.tab = 2 }; text("子网计算"); snap("tools")
-        text("Cron 生成").click(); text("接下来"); snap("cron"); ui.pressBack()
+        tap { text("Cron 生成") }; text("接下来"); snap("cron"); ui.pressBack()
         ins.runOnMainSync { Nav.tab = 3 }; text("主题配色"); snap("settings")
         Store.settings { it.copy(theme = "dark", palette = SEEDS[1]) }; ins.runOnMainSync { Nav.tab = 0 }; text("我的服务器"); snap("dashboard-dark-green")
         Store.settings { it.copy(palette = SEEDS[3], amoled = true, lang = "en") }; text("My Servers"); snap("dashboard-amoled-purple-en")
@@ -127,13 +132,13 @@ class EndToEndTest {
 
         // add a server the way a user does
         text("还没有服务器"); snap("empty")
-        desc("添加服务器").click(); text("主机")
+        tap { desc("添加服务器") }; text("主机")
         fun field(i: Int, v: String) { ui.wait(Until.findObjects(By.clazz("android.widget.EditText")), 5000)[i].text = v; Thread.sleep(300) }
         field(0, "表单服务器"); field(1, "10.0.2.2"); field(2, "2222"); field(3, "skiff"); field(4, pw)
         snap("form")
         repeat(4) { if (!ui.hasObject(By.text("测试连接"))) ui.swipe(ui.displayWidth / 2, ui.displayHeight / 2, ui.displayWidth / 2, ui.displayHeight / 6, 20) }
-        text("测试连接").click(); text("连接成功"); snap("form-tested")
-        ui.findObject(By.text("保存")).click()
+        tap { text("测试连接") }; text("连接成功"); snap("form-tested")
+        Thread.sleep(1000); tap { text("保存") }
         until("saved server online") { Monitor.states.value.values.any { it.status == Status.ONLINE } }
         val s = Store.now.servers.single()
         assertEquals("表单服务器", s.name)
@@ -153,7 +158,7 @@ class EndToEndTest {
         ins.runOnMainSync { v.onHit(Hit(Kind.IP, "1.1.1.1", 0, 7)) }
         text("相关命令"); snap("lens"); ui.pressBack()
         ins.runOnMainSync { v.onHit(Hit(Kind.DOMAIN, "example.com", 0, 11)) }
-        text("DNS").click(); text("TTL"); snap("lens-dns"); ui.pressBack()
+        tap { text("DNS") }; text("TTL"); snap("lens-dns"); ui.pressBack()
         ins.runOnMainSync { Sessions.close(Sessions.current!!); Nav.tab = 0 }
 
         assertTrue("A" in Net.dns("example.com"))
