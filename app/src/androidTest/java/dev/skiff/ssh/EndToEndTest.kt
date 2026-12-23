@@ -6,6 +6,7 @@ import android.util.Base64
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.Assert.*
@@ -33,6 +34,8 @@ class EndToEndTest {
     private fun screen() = Sessions.current!!.term.let { t -> synchronized(t) { (0 until t.totalLines).joinToString("\n") { t.line(it)!!.text() } } }
 
     @Test fun everything() {
+        // live metrics keep the UI busy, so waiting for "idle" would only burn time
+        Configurator.getInstance().waitForIdleTimeout = 300
         val pw = args.getString("pw")!!
         val key = String(Base64.decode(args.getString("key")!!, Base64.DEFAULT))
         val a = Server(id = "a", name = "测试服务器", host = "10.0.2.2", port = 2222, user = "skiff", password = pw, group = "CI")

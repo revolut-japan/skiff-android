@@ -12,3 +12,6 @@
 -dontobfuscate
 -keep class dev.skiff.ssh.** { *; }
 -keep class kotlin.** { *; }
+-keep class androidx.tracing.** { *; }
+-keep class androidx.concurrent.futures.** { *; }
+-dontwarn androidx.concurrent.futures.**
