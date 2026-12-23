@@ -86,10 +86,13 @@ class TerminalView(ctx: Context) : View(ctx) {
     }
 
     // ---- drawing ----
-    private fun palette(i: Int): Int = when {
-        i < 16 -> (if (colors.dark) DARK else LIGHT)[i]
-        i < 232 -> { val v = i - 16; fun k(x: Int) = if (x == 0) 0 else 55 + x * 40; Color.rgb(k(v / 36), k(v / 6 % 6), k(v % 6)) }
-        else -> (8 + (i - 232) * 10).let { Color.rgb(it, it, it) }
+    private fun cube(x: Int) = if (x == 0) 0 else 55 + x * 40
+
+    private fun palette(i: Int): Int {
+        if (i < 16) return (if (colors.dark) DARK else LIGHT)[i]
+        if (i < 232) return Color.rgb(cube((i - 16) / 36), cube((i - 16) / 6 % 6), cube((i - 16) % 6))
+        val g = 8 + (i - 232) * 10
+        return Color.rgb(g, g, g)
     }
 
     private fun color(v: Int, def: Int, bold: Boolean): Int = when {
