@@ -1,0 +1,107 @@
+package dev.skiff.ssh
+
+import android.app.NotificationManager
+import android.content.Intent
+import android.util.Base64
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.net.Socket
+
+/** Needs a real sshd on the host; see .github/workflows/build.yml. */
+@RunWith(AndroidJUnit4::class)
+class EndToEndTest {
+    private val ins = InstrumentationRegistry.getInstrumentation()
+    private val args = InstrumentationRegistry.getArguments()
+    private val ctx = ins.targetContext
+    private val ui = UiDevice.getInstance(ins)
+    private var shot = 0
+
+    private fun snap(name: String) { Thread.sleep(1200); ui.takeScreenshot(File(ctx.getExternalFilesDir(null), "%02d-%s.png".format(++shot, name))) }
+    private fun text(t: String, ms: Long = 20_000) = ui.wait(Until.findObject(By.textContains(t)), ms) ?: run { snap("missing"); throw AssertionError("not on screen: $t") }
+    private fun desc(t: String, ms: Long = 20_000) = ui.wait(Until.findObject(By.desc(t)), ms) ?: run { snap("missing"); throw AssertionError("not on screen: $t") }
+    private fun until(what: String, ms: Long = 40_000, f: () -> Boolean) {
+        val end = System.currentTimeMillis() + ms
+        while (!f()) { if (System.currentTimeMillis() > end) { snap("timeout"); throw AssertionError("timed out: $what") }; Thread.sleep(300) }
+    }
+    private fun screen() = Sessions.current!!.term.let { t -> synchronized(t) { (0 until t.totalLines).joinToString("\n") { t.line(it)!!.text() } } }
+
+    @Test fun everything() {
+        val pw = args.getString("pw")!!
+        val key = String(Base64.decode(args.getString("key")!!, Base64.DEFAULT))
+        val a = Server(id = "a", name = "测试服务器", host = "10.0.2.2", port = 2222, user = "skiff", password = pw, group = "CI")
+        val b = Server(id = "b", name = "经跳板机", host = "127.0.0.1", port = 2222, user = "skiff", privateKey = key, bastionId = "a", group = "内网")
+        Store.update { AppData(servers = listOf(a, b), settings = Settings(lang = "zh", theme = "light")) }
+        ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+
+        // password login, and key login through the bastion
+        until("both online", 90_000) { listOf("a", "b").all { Monitor.states.value[it]?.status == Status.ONLINE && Monitor.states.value[it]?.info != null } }
+        Thread.sleep(8000)
+        snap("dashboard")
+        val m = Monitor.states.value["a"]!!.metrics!!
+        assertTrue(m.memTotalKb > 0 && m.disk > 0 && m.procs.isNotEmpty() && m.nics.isNotEmpty())
+
+        text("测试服务器").click(); text("运行时间"); snap("detail")
+        ui.swipe(ui.displayWidth / 2, ui.displayHeight * 3 / 4, ui.displayWidth / 2, ui.displayHeight / 5, 20); snap("detail-charts")
+        ui.pressBack()
+
+        desc("Docker").click(); text("skiff-web"); snap("docker")
+        text("日志").click(); text("hello-log"); snap("logs")
+        ui.pressBack(); text("skiff-web"); ui.pressBack()
+
+        desc("打开终端").click()
+        until("shell online") { Sessions.current?.status == Status.ONLINE }
+        Thread.sleep(1500)
+        ui.findObject(By.desc("terminal")).click(); Thread.sleep(1500)
+        ui.executeShellCommand("input text echo%sresult-\$((6*7))"); ui.pressEnter()
+        until("typed command") { "result-42" in screen() }
+        Sessions.current!!.send("export PS1='$ '; clear; echo 你好，世界; ls -la --color=always / | head -12; echo 1.1.1.1 https://example.com\r")
+        until("chinese") { "你好，世界" in screen() }
+        snap("terminal")
+        Sessions.current!!.send("top\r"); until("top") { "load average" in screen() }; snap("terminal-top"); Sessions.current!!.send("q")
+        ui.pressBack(); Thread.sleep(800)
+        ins.runOnMainSync { Sessions.close(Sessions.current!!); Nav.tab = 0 }
+
+        // local forward reaches the container's web server
+        val t = Tunnel(id = "t", name = "网页", serverId = "a", bindPort = 18080, destPort = 8088)
+        Store.update { it.copy(tunnels = listOf(t)) }
+        Tunnels.start(t); until("tunnel") { Tunnels.states.value["t"] == "" }
+        val http = Socket("127.0.0.1", 18080).use { s -> s.getOutputStream().write("GET / HTTP/1.0\r\n\r\n".toByteArray()); s.getInputStream().bufferedReader().readText() }
+        assertTrue(http, "hello-page" in http)
+        ins.runOnMainSync { Nav.push(Screen.TunnelList) }; text("运行中"); snap("tunnel"); ins.runOnMainSync { Nav.pop() }
+        Tunnels.stop("t")
+
+        // threshold alert
+        Store.update { d -> d.copy(servers = d.servers.map { if (it.id == "a") it.copy(alert = AlertCfg(true, 99, 1, 99)) else it }) }
+        until("alert") { ctx.getSystemService(NotificationManager::class.java).activeNotifications.any { it.tag == "a:mem" } }
+        desc("Docker"); text("告警").click(); text("告警设置"); snap("alert"); ui.pressBack()
+
+        // a different host key must be refused
+        val real = Store.now.hostKeys.getValue(a.hostAlias)
+        val fake = Store.now.hostKeys + (a.hostAlias to real.dropLast(6) + "AAAA" + real.takeLast(2))
+        Store.update { it.copy(hostKeys = fake) }
+        val e = runCatching { SshLink.open(a).close() }.exceptionOrNull()
+        assertNotNull("changed host key accepted", e)
+        assertTrue("$e", "指纹" in SshLink.explain(e!!))
+        Store.update { it.copy(hostKeys = it.hostKeys + (a.hostAlias to real)) }
+        val bad = runCatching { SshLink.open(a.copy(password = "nope")).close() }.exceptionOrNull()
+        assertTrue("$bad", bad != null && "登录失败" in SshLink.explain(bad))
+
+        ins.runOnMainSync { Nav.tab = 2 }; text("子网计算"); snap("tools")
+        text("Cron 生成").click(); text("接下来"); snap("cron"); ui.pressBack()
+        ins.runOnMainSync { Nav.tab = 3 }; text("主题配色"); snap("settings")
+        Store.settings { it.copy(theme = "dark", palette = SEEDS[1]) }; ins.runOnMainSync { Nav.tab = 0 }; text("我的服务器"); snap("dashboard-dark-green")
+        Store.settings { it.copy(palette = SEEDS[3], amoled = true, lang = "en") }; text("My Servers"); snap("dashboard-amoled-purple-en")
+
+        // data on disk must not contain the password
+        Thread.sleep(500)
+        val blob = String(File(ctx.filesDir, "data.bin").readBytes(), Charsets.ISO_8859_1)
+        assertFalse(pw in blob)
+    }
+}
