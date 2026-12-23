@@ -1,0 +1,4 @@
+-dontwarn com.google.errorprone.annotations.**
+-dontobfuscate
+-dontoptimize
+-dontshrink
