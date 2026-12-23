@@ -398,13 +398,6 @@ fun EditScreen(data: AppData, id: String?) {
                 visualTransformation = hidden, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
             Field(tr("分组（可选）", "Group (optional)"), s.group) { s = s.copy(group = it.trim()) }
             Pick(tr("跳板机", "Bastion"), listOf<Pair<String?, String>>(null to tr("直接连接", "Direct")) + data.servers.filter { it.id != s.id }.map { it.id to it.title }, s.bastionId) { s = s.copy(bastionId = it) }
-            data.hostKeys[ready.hostAlias]?.let { k ->
-                Section(tr("主机指纹", "Host key")) {
-                    Text(fingerprint(k), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-                    TextButton({ Store.update { it.copy(hostKeys = it.hostKeys - ready.hostAlias) } }) { Text(tr("清除（重装系统后使用）", "Clear (after a reinstall)")) }
-                }
-            }
-            result?.let { (ok, t) -> Text(t, color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton({
                     testing = true; result = null
@@ -420,6 +413,13 @@ fun EditScreen(data: AppData, id: String?) {
                     Store.update { d -> d.copy(servers = if (d.servers.any { it.id == ready.id }) d.servers.map { if (it.id == ready.id) ready.copy(alert = it.alert) else it } else d.servers + ready) }
                     Nav.pop()
                 }, Modifier.weight(1f), enabled = valid) { Text(tr("保存", "Save")) }
+            }
+            result?.let { (ok, t) -> Text(t, color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
+            data.hostKeys[ready.hostAlias]?.let { k ->
+                Section(tr("主机指纹", "Host key")) {
+                    Text(fingerprint(k), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                    TextButton({ Store.update { it.copy(hostKeys = it.hostKeys - ready.hostAlias) } }) { Text(tr("清除（重装系统后使用）", "Clear (after a reinstall)")) }
+                }
             }
         }
     }
