@@ -9,6 +9,8 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -106,5 +108,85 @@ class EndToEndTest {
         Thread.sleep(500)
         val blob = String(File(ctx.filesDir, "data.bin").readBytes(), Charsets.ISO_8859_1)
         assertFalse(pw in blob)
+    }
+
+    private fun terminalView(): TerminalView {
+        var v: TerminalView? = null
+        fun walk(x: android.view.View) { if (x is TerminalView) v = x else if (x is android.view.ViewGroup) for (i in 0 until x.childCount) walk(x.getChildAt(i)) }
+        ins.runOnMainSync { ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).forEach { walk(it.window.decorView) } }
+        return v ?: throw AssertionError("no terminal view")
+    }
+
+    @Test fun formInputMethodBackgroundAndLookups() {
+        Configurator.getInstance().waitForIdleTimeout = 300
+        shot = 20
+        val pw = args.getString("pw")!!
+        Store.update { AppData(settings = Settings(lang = "zh", theme = "light")) }
+        ins.runOnMainSync { Nav.stack.clear(); Nav.tab = 0 }
+        ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+
+        // add a server the way a user does
+        text("还没有服务器"); snap("empty")
+        desc("添加服务器").click(); text("主机")
+        fun field(i: Int, v: String) { ui.wait(Until.findObjects(By.clazz("android.widget.EditText")), 5000)[i].text = v; Thread.sleep(300) }
+        field(0, "表单服务器"); field(1, "10.0.2.2"); field(2, "2222"); field(3, "skiff"); field(4, pw)
+        snap("form")
+        repeat(4) { if (!ui.hasObject(By.text("测试连接"))) ui.swipe(ui.displayWidth / 2, ui.displayHeight / 2, ui.displayWidth / 2, ui.displayHeight / 6, 20) }
+        text("测试连接").click(); text("连接成功"); snap("form-tested")
+        ui.findObject(By.text("保存")).click()
+        until("saved server online") { Monitor.states.value.values.any { it.status == Status.ONLINE } }
+        val s = Store.now.servers.single()
+        assertEquals("表单服务器", s.name)
+
+        // Chinese through the input connection an IME uses
+        ins.runOnMainSync { Sessions.open(s); Nav.tab = 1 }
+        until("shell") { Sessions.current?.status == Status.ONLINE }
+        Thread.sleep(1500)
+        val v = terminalView()
+        ins.runOnMainSync {
+            val ic = v.onCreateInputConnection(android.view.inputmethod.EditorInfo())
+            ic.commitText("echo ", 1)
+            ic.setComposingText("ni", 1); ic.setComposingText("ni'hao", 1); ic.commitText("你好输入法", 1)
+            ic.finishComposingText()
+        }
+        until("composed text") { "echo 你好输入法" in screen() && "ni" !in screen().substringAfter("echo") }
+        ins.runOnMainSync { v.onHit(Hit(Kind.IP, "1.1.1.1", 0, 7)) }
+        text("相关命令"); snap("lens"); ui.pressBack()
+        ins.runOnMainSync { v.onHit(Hit(Kind.DOMAIN, "example.com", 0, 11)) }
+        text("DNS").click(); text("TTL"); snap("lens-dns"); ui.pressBack()
+        ins.runOnMainSync { Sessions.close(Sessions.current!!); Nav.tab = 0 }
+
+        assertTrue("A" in Net.dns("example.com"))
+        val tls = Net.tls("example.com"); assertTrue(tls, "SAN" in tls)
+        val who = Net.whois("www.example.com"); assertTrue(who.take(300), "example.com" in who.lowercase())
+
+        // remote forward: the server reaches a socket listening on the phone
+        java.net.ServerSocket(0, 5, java.net.InetAddress.getByName("127.0.0.1")).use { srv ->
+            Thread { runCatching { srv.accept().use { it.getOutputStream().write("from-phone\n".toByteArray()) } } }.start()
+            val t = Tunnel(id = "r", serverId = s.id, remote = true, bindPort = 18999, destPort = srv.localPort)
+            Tunnels.start(t); until("remote tunnel") { Tunnels.states.value["r"] == "" }
+            val l = SshLink.open(s)
+            try { val o = l.exec("bash -c 'head -n1 </dev/tcp/127.0.0.1/18999'"); assertTrue(o, "from-phone" in o) } finally { l.close() }
+            Tunnels.stop("r")
+        }
+
+        // background monitoring survives leaving the app and can be switched off again
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        Store.settings { it.copy(background = true) }
+        until("foreground service") { nm.activeNotifications.any { it.id == 7 } }
+        ui.pressHome(); Thread.sleep(6000)
+        assertEquals(Status.ONLINE, Monitor.states.value[s.id]?.status)
+        ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        text("我的服务器")
+        Store.settings { it.copy(background = false) }
+        until("service stopped") { nm.activeNotifications.none { it.id == 7 } }
+
+        val d = Store.now
+        assertEquals(d, Backup.open(Backup.seal(d, "12345678"), "12345678"))
+        for (t in listOf("dns", "whois", "tls", "ip", "subnet", "regex", "base", "time", "perm", "linux", "c")) {
+            ins.runOnMainSync { Nav.push(Screen.Tool(t)) }; desc("返回"); Thread.sleep(500)
+            if (t == "regex" || t == "perm" || t == "linux") snap("tool-$t")
+            ins.runOnMainSync { Nav.pop() }
+        }
     }
 }

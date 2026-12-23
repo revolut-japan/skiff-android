@@ -88,6 +88,7 @@ object Monitor {
 
     @Synchronized
     fun retry(id: String) {
+        set(id) { it.copy(status = Status.CONNECTING, error = null) }
         running.remove(id)?.let { r -> r.job.cancel(); r.link?.let { l -> appScope.launch(Dispatchers.IO) { l.close() } } }
         reconcile()
     }
@@ -107,7 +108,7 @@ object Monitor {
         val alerts = Alerts(id)
         while (true) {
             val server = Store.now.servers.find { it.id == id } ?: return
-            set(id) { it.copy(status = if (it.status == Status.ONLINE) Status.ONLINE else Status.CONNECTING) }
+            set(id) { it } // a retry keeps showing the last status and error until it succeeds
             var link: SshLink? = null
             try {
                 link = SshLink.open(server)
@@ -122,7 +123,9 @@ object Monitor {
                 r.link = null
                 link?.close()
             }
-            delay((5_000L shl fails.coerceIn(0, 4)).coerceAtMost(60_000))
+            val wasForeground = foreground
+            var left = (5 shl fails.coerceIn(0, 4)).coerceAtMost(60)
+            while (left-- > 0 && (wasForeground || !foreground)) delay(1000)
         }
     }
 
@@ -160,8 +163,9 @@ object Monitor {
                     runCatching { link.script(Probe.EXIT, 60_000) }.onSuccess { o -> set(id) { it.copy(exit = Probe.parseExit(o)) } }
                 }
             }
-            val sec = Store.now.settings.interval.coerceIn(1, 300)
-            delay((if (foreground) sec else sec.coerceAtLeast(60)) * 1000L)
+            // re-evaluated every second, so returning to the app refreshes at once
+            var waited = 0
+            while (waited < Store.now.settings.interval.coerceIn(1, 300).let { if (foreground) it else it.coerceAtLeast(60) }) { delay(1000); waited++ }
         }
     }
 
@@ -245,6 +249,7 @@ class KeepAliveService : Service() {
             this, 7, Notifier.keepAlive(this),
             if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
         )
+        active = true // also covers a restart by the system
         if (!needed()) { stopSelf(); return START_NOT_STICKY }
         if (lock == null) lock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "skiff:keepalive").apply { setReferenceCounted(false); acquire() }
