@@ -13,6 +13,7 @@ Every code push runs `.github/workflows/build.yml` against the shrunk release AP
 | `formInputMethodBackgroundAndLookups` | 添加服务器、中文输入、Lens、DNS / WHOIS / TLS、远程隧道、后台监控、备份 |
 | `keysAndPrompts` | 系统文件选择器导入密钥、生成、安装公钥、登录时询问密码 |
 | `motionTour` | 开启动画走一遍首页、详情、正在监控、告警线、底栏与终端，手机与折叠屏各一次，并录屏 |
+| `largeText` | 系统字体放大到 1.3 倍，检查首页卡片文字没有被切掉，并截取各主要页面 |
 
 截图与录屏在每次运行的 `screenshots` 附件中。Screenshots and the recording are in the `screenshots` artifact.
 

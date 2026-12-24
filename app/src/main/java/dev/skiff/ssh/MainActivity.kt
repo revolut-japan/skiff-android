@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.ColorUtils
@@ -112,6 +113,13 @@ fun accents(): Accents {
         fun at(turn: Float, s: Float, l: Float) = Color(ColorUtils.HSLToColor(floatArrayOf((h[0] + turn + 360) % 360, s, l)))
         if (dark) Accents(at(-42f, .45f, .72f), at(184f, .45f, .42f), at(188f, .75f, .72f)) else Accents(at(-42f, .42f, .40f), at(184f, .85f, .24f), at(188f, .95f, .72f))
     }
+}
+
+/** For the few places whose height is set by the design: type follows the system size only up to [max]. */
+@Composable
+fun CapType(max: Float = 1.15f, content: @Composable () -> Unit) {
+    val d = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides if (d.fontScale > max) Density(d.density, max) else d, content = content)
 }
 
 @Composable
@@ -254,7 +262,7 @@ private fun Tabs(data: AppData, states: Map<String, ServerState>) {
 
 /** Heading of a top-level page; it scrolls away with the content. */
 @Composable
-fun BigTitle(t: String, modifier: Modifier = Modifier, trailing: @Composable RowScope.() -> Unit = {}) = Row(modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
+fun BigTitle(t: String, modifier: Modifier = Modifier, trailing: @Composable RowScope.() -> Unit = {}) = Row(modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
     Text(t, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineMedium, maxLines = 1)
     trailing()
 }
@@ -269,7 +277,7 @@ fun Page(title: String, actions: @Composable RowScope.() -> Unit = {}, fab: @Com
     val end = if (LocalWide.current) 76.dp * LocalBar.current.value.coerceIn(0f, 1f) else 0.dp
     Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets.only(WindowInsetsSides.Top)).windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars).only(WindowInsetsSides.Bottom)).padding(bottom = end)) {
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().height(60.dp).padding(start = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 BackButton()
                 Text(title, Modifier.weight(1f).padding(horizontal = 8.dp).semantics { heading() }, color = accents().plum, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 actions()

@@ -22,6 +22,9 @@ anim 0
 run everything everything
 run form formInputMethodBackgroundAndLookups
 run keys keysAndPrompts
+adb shell settings put system font_scale 1.3; sleep 2
+run large largeText
+adb shell settings put system font_scale 1.0; sleep 2
 anim 1
 adb shell screenrecord --size 720x1600 --bit-rate 6000000 --time-limit 170 /sdcard/motion.mp4 &
 run motion motionTour

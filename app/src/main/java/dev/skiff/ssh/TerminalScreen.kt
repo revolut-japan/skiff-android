@@ -63,7 +63,7 @@ fun TerminalScreen(data: AppData, states: Map<String, ServerState>) {
 
     if (cur == null) { SessionPicker(data, states); return }
     Column(Modifier.fillMaxSize().windowInsetsPadding(screenInsets.only(WindowInsetsSides.Top)).windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars).only(WindowInsetsSides.Bottom))) {
-        Row(Modifier.height(60.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.heightIn(min = 60.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             BackButton { Nav.tab = 0 }
             Text(cur.server.title, Modifier.weight(1f).padding(horizontal = 8.dp), color = accents().plum, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (sel != null) SpringIconButton({ ctx.copy(sel!!); view?.clearSelection() }) { Icon(Icons.Default.ContentCopy, tr("复制", "Copy")) }

@@ -127,7 +127,7 @@ fun DetailScreen(data: AppData, states: Map<String, ServerState>, id: String) {
             val a = (1 - p * 1.8f).coerceIn(0f, 1f)
             var drag by remember { mutableFloatStateOf(0f) }
             Box(Modifier.fillMaxSize().draggable(rememberDraggableState { drag += it; if (drag < -threshold) list = true }, Orientation.Vertical, onDragStarted = { drag = 0f })) {
-                Column(Modifier.graphicsLayer { alpha = a }.melt(0.dp).fillMaxSize().padding(start = 20.dp, end = 20.dp, top = top + 96.dp + big * 1.12f + 22.dp)) {
+                Column(Modifier.graphicsLayer { alpha = a }.melt(0.dp).fillMaxSize().padding(start = 20.dp, end = 20.dp, top = top + 96.dp + big * 1.12f + 22.dp, bottom = barSpace())) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         StatusSeal(st.status)
                         Round(Icons.Default.Edit, tr("编辑", "Edit"), accent.sky) { Nav.push(Screen.Edit(id)) }
@@ -141,7 +141,7 @@ fun DetailScreen(data: AppData, states: Map<String, ServerState>, id: String) {
                     // like a track list set in one breath: every other item steps back
                     Text(buildAnnotatedString {
                         facts(st, data.settings.badges).forEachIndexed { i, t -> withStyle(SpanStyle(if (i % 2 == 0) cs.onSurface else lerp(cs.primary, cs.onSurfaceVariant, .35f))) { append(t); append("  ") } }
-                    }, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.headlineSmall, lineHeight = 34.sp)
+                    }, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.headlineSmall, lineHeight = 34.sp, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -216,13 +216,13 @@ fun DetailScreen(data: AppData, states: Map<String, ServerState>, id: String) {
         Cover(s, st, Modifier.offset(x, y).size(size).clip(RoundedCornerShape(lerp(16.dp, 10.dp, q))).clickable { if (list) list = false else Nav.live = id }, detailed = p < .5f)
 
         val onHead = if (q > .5f) Color.White else cs.onSurface
-        Row(Modifier.padding(top = top + 14.dp, start = 8.dp, end = lerp(16.dp, 76.dp, q)).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        CapType { Row(Modifier.padding(top = top + 14.dp, start = 8.dp, end = lerp(16.dp, 76.dp, q)).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             BackButton(onHead)
             Column(Modifier.padding(start = 6.dp)) {
                 Text(s.title, style = MaterialTheme.typography.titleLarge, color = lerp(accent.plum, Color.White, q), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Facts2(listOf(s.group.ifBlank { s.user }, when (st.status) { Status.ONLINE -> tr("在线", "Online"); Status.OFFLINE -> tr("离线", "Offline"); else -> tr("连接中", "Connecting") }), onHead, if (q > .5f) Color.White.copy(alpha = .8f) else cs.primary)
             }
-        }
+        } }
         Row(Modifier.offset(y = top + 70.dp).align(Alignment.TopCenter).clip(CircleShape).clickable { list = !list }.semantics { contentDescription = tr("切换视图", "Switch view") }.padding(horizontal = 12.dp, vertical = 5.dp), Arrangement.spacedBy(8.dp)) {
             for (i in 0..1) Box(Modifier.size(7.dp).background((if (q > .5f) Color.White else accent.teal).copy(alpha = if ((i == 1) == list) 1f else .3f), CircleShape))
         }
@@ -250,7 +250,7 @@ private fun StatusSeal(s: Status) {
             drawCircle(c.copy(alpha = .14f))
             drawCircle(c.copy(alpha = .6f), this.size.minDimension / 2 - 6.dp.toPx(), style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))))
         }
-        Text(t, color = c, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        CapType { Text(t, color = c, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
     }
 }
 

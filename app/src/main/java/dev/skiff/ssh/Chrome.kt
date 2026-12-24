@@ -233,7 +233,7 @@ fun FloatingBar(data: AppData, states: Map<String, ServerState>, t: State<Float>
         modifier.graphicsLayer { translationY = (1 - t.value) * (size.height + 60); alpha = t.value.coerceIn(0f, 1f) }
             .navigationBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp).widthIn(max = if (detail != null) 720.dp else 560.dp).fillMaxWidth(),
         CircleShape, cs.primaryContainer.copy(alpha = .95f)
-    ) {
+    ) { CapType {
         Row(Modifier.padding(6.dp).height(48.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
             BarIcon(Icons.Default.Home, tr("首页", "Home"), Nav.tab == 0, strong) { tab(0) }
             if (wide || detail == null) {
@@ -243,5 +243,5 @@ fun FloatingBar(data: AppData, states: Map<String, ServerState>, t: State<Float>
             }
             if (detail != null) ContextGroup(detail, !wide)
         }
-    }
+    } }
 }

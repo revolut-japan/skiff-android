@@ -257,6 +257,28 @@ class EndToEndTest {
         ins.runOnMainSync { Nav.stack.clear() }
     }
 
+    /** Larger system type must not cut off any line; e2e.sh sets the font size. */
+    @Test fun largeText() {
+        shot = 50
+        val a = Server(id = "a", name = "AWS-JP", host = "10.0.2.2", port = 2222, user = "skiff", password = args.getString("pw")!!, group = "生产")
+        open(AppData(servers = listOf(a, a.copy(id = "b", name = "法兰克福 · 备份"), a.copy(id = "c", name = "新加坡 · 测试")), settings = Settings(lang = "zh", theme = "light")))
+        until("online") { listOf("a", "b", "c").all { Monitor.states.value[it]?.let { s -> s.info != null && s.history.isNotEmpty() } == true } }
+        Thread.sleep(1500); snap("large-home")
+        val scale = ctx.resources.configuration.fontScale
+        assertTrue("font size not applied: $scale", scale > 1.2f)
+        // 16sp is the line height of this style; a clipped node reports only its visible part
+        val line = 16 * scale * ctx.resources.displayMetrics.density
+        for (t in listOf("% CPU", "负载 ", "台在线")) text(t).visibleBounds.let { assertTrue("$t is cut off: ${it.height()} < $line", it.height() >= line * .95f) }
+        swipeUp(); snap("large-home-2"); swipeUp(); snap("large-home-3")
+        ins.runOnMainSync { Nav.push(Screen.Detail("a")) }; desc("切换视图"); snap("large-detail")
+        swipeUp(); text("运行时间"); snap("large-list")
+        ins.runOnMainSync { Nav.live = "a" }; text("正在监控"); snap("large-live")
+        ins.runOnMainSync { Nav.live = null; Nav.stack.clear(); Nav.tab = 2 }; Thread.sleep(500); snap("large-tools")
+        ins.runOnMainSync { Nav.tab = 3 }; Thread.sleep(500); snap("large-settings")
+        ins.runOnMainSync { Nav.tab = 0; Nav.push(Screen.Edit("a")) }; Thread.sleep(500); snap("large-form")
+        ins.runOnMainSync { Nav.stack.clear() }
+    }
+
     /** Slow walk through the animated controls; e2e.sh records the screen meanwhile. */
     @Test fun motionTour() {
         shot = 60

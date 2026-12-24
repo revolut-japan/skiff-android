@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -121,7 +122,7 @@ fun HomeScreen(data: AppData, states: Map<String, ServerState>) {
 }
 
 @Composable
-private fun Heading(t: String, trailing: @Composable RowScope.() -> Unit = {}) = Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun Heading(t: String, trailing: @Composable RowScope.() -> Unit = {}) = Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
     Text(t, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
     trailing()
 }
@@ -134,15 +135,16 @@ private fun tint(s: Server, st: ServerState): Color {
     return c
 }
 
+/** Grows with its text: a fixed height cuts off the last line when the phone uses larger or taller type. */
 @Composable
 private fun ServerSurface(s: Server, color: Color, modifier: Modifier, corner: Dp = 20.dp, content: @Composable (Boolean) -> Unit) {
     val src = remember { MutableInteractionSource() }
     val sp = springy(src, true, corner, corner / 2, .97f, .96f)
     var menu by remember { mutableStateOf(false) }
     val view = LocalView.current
-    Box(modifier) {
+    Box(modifier, propagateMinConstraints = true) {
         Box(Modifier.fillMaxSize().then(sp.modifier).clip(sp.shape).background(color)
-            .combinedClickable(src, ripple(), onLongClick = { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); menu = true }) { Nav.push(Screen.Detail(s.id)) }) { content(held(src)) }
+            .combinedClickable(src, ripple(), onLongClick = { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); menu = true }) { Nav.push(Screen.Detail(s.id)) }, propagateMinConstraints = true) { content(held(src)) }
         ServerMenu(s, menu) { menu = false }
     }
 }
@@ -170,7 +172,7 @@ private fun Activity(data: AppData, states: Map<String, ServerState>) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         top.getOrNull(0)?.let { s ->
             val x = st(s)
-            ServerSurface(s, tint(s, x), Modifier.fillMaxWidth().height(116.dp).appear(0)) { p ->
+            ServerSurface(s, tint(s, x), Modifier.fillMaxWidth().heightIn(min = 116.dp).appear(0)) { p ->
                 Row(Modifier.fillMaxSize().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     ShapeArt(artShape(s.id), artColor(s.id), 86.dp, pressed = p) { Cover(s, x, Modifier.fillMaxSize()) }
                     Column(Modifier.padding(start = 14.dp).weight(1f)) {
@@ -185,10 +187,10 @@ private fun Activity(data: AppData, states: Map<String, ServerState>) {
                 }
             }
         }
-        if (top.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (top.size > 1) Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             top.getOrNull(2)?.let { s ->
                 val x = st(s)
-                ServerSurface(s, tint(s, x), Modifier.weight(1f).height(108.dp).appear(1)) { _ ->
+                ServerSurface(s, tint(s, x), Modifier.weight(1f).fillMaxHeight().heightIn(min = 108.dp).appear(1)) { _ ->
                     Column(Modifier.fillMaxSize().padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Cover(s, x, Modifier.size(40.dp).clip(CircleShape))
@@ -201,7 +203,7 @@ private fun Activity(data: AppData, states: Map<String, ServerState>) {
             }
             top[1].let { s ->
                 val x = st(s)
-                ServerSurface(s, tint(s, x), Modifier.weight(2f).height(108.dp).appear(2)) { p ->
+                ServerSurface(s, tint(s, x), Modifier.weight(2f).fillMaxHeight().heightIn(min = 108.dp).appear(2)) { p ->
                     Row(Modifier.fillMaxSize().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         ShapeArt(artShape(s.id), artColor(s.id), 70.dp, pressed = p) { Cover(s, x, Modifier.fillMaxSize()) }
                         Column(Modifier.padding(start = 12.dp)) {
@@ -213,7 +215,7 @@ private fun Activity(data: AppData, states: Map<String, ServerState>) {
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().height(40.dp).appear(3).clip(CircleShape).background(if (off > 0) cs.errorContainer else lerp(cardTint(), accents().teal, .16f)).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).appear(3).clip(CircleShape).background(if (off > 0) cs.errorContainer else lerp(cardTint(), accents().teal, .16f)).padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(if (off > 0) tr("$off 台离线", "$off offline") else tr("$on 台在线", "$on online"), style = MaterialTheme.typography.labelLarge, color = if (off > 0) cs.onErrorContainer else cs.onSurface)
             Text(tr("  共 ${data.servers.size} 台", "  of ${data.servers.size}"), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
             data.servers.sumOf { st(it).metrics?.rxRate ?: 0.0 }.let { Text("↓ ${bytes(it)}/s", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant) }
@@ -362,10 +364,11 @@ private fun Cards() {
         SpringIconButton({ scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } }, enabled = pager.currentPage > 0) { Icon(Icons.Default.ChevronLeft, tr("上一张", "Previous card")) }
         SpringIconButton({ scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } }, enabled = pager.currentPage < five.lastIndex) { Icon(Icons.Default.ChevronRight, tr("下一张", "Next card")) }
     }
+    val tall = 212.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
     HorizontalPager(pager, pageSpacing = 10.dp) { i ->
         val e = five[i]
         val c = artColor(e.name)
-        SpringCard({ ctx.copy(e.example) }, Modifier.fillMaxWidth().height(196.dp), 22.dp) {
+        SpringCard({ ctx.copy(e.example) }, Modifier.fillMaxWidth().height(tall), 22.dp) {
             Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(lerp(cardTint(), c, .28f), lerp(cardTint(), accents().plum, .34f)))).padding(20.dp)) {
                 Text(tr(e.zh, e.en), style = MaterialTheme.typography.titleLarge, maxLines = 2)
                 Text(e.example, Modifier.padding(top = 10.dp), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
