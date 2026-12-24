@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,20 +27,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.graphics.ColorUtils
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -51,31 +49,18 @@ import kotlin.math.sin
 
 // Load as a water level: the history is the surface, the alert limit is the flood mark, and the skiff rides on "now".
 
-class Series(val label: String, val color: Color, val of: (Point) -> Float)
+class Series(val label: String, val of: (Point) -> Float)
 
 /** The flood mark. [open] leads to the exact settings, [set] stores a new limit. */
 class FloodMark(val label: String, val value: Int, val on: Boolean, val open: () -> Unit, val set: (Int) -> Unit)
 
 private const val WINDOW = 10 * 60_000L
 /** Calm water right of the last sample, where the skiff floats; [CROWDED] if the flood mark's tag needs a berth beside it. */
-private val NOW = 76.dp
-private val CROWDED = 118.dp
+private val NOW = 84.dp
+private val CROWDED = 134.dp
 /** Room above 100% for the skiff. */
-private val SKY = 32.dp
-private val BED = 10.dp
-
-/** A blue that leans a little towards the theme colour, so that it is always the sea and never an alarm. */
-@Composable
-fun sea(): Color {
-    val cs = MaterialTheme.colorScheme
-    val dark = cs.surface.luminance() < .3f
-    return remember(cs.primary, dark) {
-        val h = FloatArray(3)
-        ColorUtils.colorToHSL(cs.primary.toArgb(), h)
-        val lean = (h[0] - 205f + 540f) % 360f - 180f
-        Color(ColorUtils.HSLToColor(floatArrayOf((205f + lean * .1f + 360f) % 360f, if (dark) .62f else .72f, if (dark) .62f else .36f)))
-    }
-}
+private val SKY = 46.dp
+private val BED = 24.dp
 
 /** Splits the history where samples are missing, so that an outage is not drawn as a straight line. */
 fun runs(v: List<Point>, intervalSec: Int): List<List<Point>> {
@@ -111,11 +96,11 @@ private fun span(ms: Long) = when {
 }
 
 /**
- * One series fills the basin from the bottom; two are mirrored at the middle, so that they are told apart by place and not by colour.
- * Moving a finger sideways reads the values at that time.
+ * One series fills the basin from the bottom. Two share a horizon: the first stands above it like hills, the second is their
+ * reflection, so that they are told apart by place and not by colour. Moving a finger sideways reads the values at that time.
  */
 @Composable
-fun WaterLevel(points: List<Point>, series: List<Series>, hi: Float?, interval: Int, live: Boolean, format: (Float) -> String, mark: FloodMark? = null) {
+fun WaterLevel(points: List<Point>, series: List<Series>, hi: Float?, interval: Int, live: Boolean, sea: Sea, hull: Color, night: Boolean, format: (Float) -> String, mark: FloodMark? = null) {
     val cs = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     val density = LocalDensity.current
@@ -125,8 +110,8 @@ fun WaterLevel(points: List<Point>, series: List<Series>, hi: Float?, interval: 
     var drag by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(pick, touching) { if (pick != null && !touching) { delay(2500); pick = null } }
     if (points.isEmpty()) {
-        Column(Modifier.fillMaxWidth().height(240.dp).padding(20.dp), Arrangement.Center) {
-            Text(tr("正在读取第一组数据…", "Reading the first samples…"), color = cs.onSurfaceVariant, style = type.titleSmall)
+        Column(Modifier.fillMaxWidth().height(260.dp).padding(20.dp), Arrangement.Center) {
+            Text(tr("正在读取第一组数据…", "Reading the first samples…"), color = sea.ink, style = type.titleMedium)
             Spacer(Modifier.height(12.dp)); WavyLine()
         }
         return
@@ -140,51 +125,52 @@ fun WaterLevel(points: List<Point>, series: List<Series>, hi: Float?, interval: 
     val sel = pick?.let { t -> shown.minByOrNull { abs(it.at - t) } }
     val twin = series.size == 2
     val top by animateFloatAsState(hi ?: roundRate(shown.maxOf { p -> series.maxOf { it.of(p) } }), Motion.effects(), label = "top")
-    val hot = mark != null && mark.on && sel == null && series[0].of(last) >= mark.value
+    val hot = mark != null && mark.on && live && series[0].of(last) >= mark.value
 
     Column(Modifier.fillMaxWidth()) {
         CapType { Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
-            Text(
-                when {
-                    sel != null -> "${clock(sel.at)}  ·  " + tr("${span(end - sel.at)}前", "${span(end - sel.at)} ago")
-                    !live -> tr("最后一次读数 ${clock(end)}", "Last reading at ${clock(end)}")
-                    hot -> tr("现在 · 超过告警线", "Now · above the alert level")
-                    else -> tr("现在", "Now")
-                }, color = if (hot) cs.error else if (sel != null) cs.primary else cs.onSurfaceVariant, style = type.labelLarge, maxLines = 1
-            )
+            Row(Modifier.height(28.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (sel != null) "${clock(sel.at)}  ·  " + tr("${span(end - sel.at)}前", "${span(end - sel.at)} ago")
+                    else if (!live) tr("最后一次读数 ${clock(end)}", "Last reading at ${clock(end)}") else tr("现在", "Now"),
+                    color = sea.ink, style = type.titleSmall, maxLines = 1
+                )
+                if (hot && sel == null) Row(Modifier.padding(start = 10.dp).clip(CircleShape).background(cs.error).padding(horizontal = 10.dp, vertical = 4.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+                    Icon(Icons.Default.Warning, null, Modifier.size(14.dp), tint = cs.onError)
+                    Text(tr("超过告警线", "Above the alert level"), color = cs.onError, style = type.labelMedium, maxLines = 1)
+                }
+            }
             Row(verticalAlignment = Alignment.Bottom) {
                 series.forEach { x ->
                     val now = x.of(sel ?: last)
-                    if (twin) Column(Modifier.weight(1f).padding(top = 4.dp)) {
-                        Text(x.label, color = cs.onSurfaceVariant, style = type.labelMedium, maxLines = 1)
-                        Text(format(now), style = type.headlineSmall, maxLines = 1)
-                        Text(tr("最高 ", "Peak ") + format(shown.maxOf(x.of)), color = cs.onSurfaceVariant, style = type.labelMedium, maxLines = 1)
+                    if (twin) Column(Modifier.weight(1f)) {
+                        Text(x.label, color = sea.ink, style = type.labelLarge, maxLines = 1)
+                        Text(format(now), color = sea.ink, style = type.headlineMedium, maxLines = 1, softWrap = false)
+                        Text(tr("最高 ", "Peak ") + format(shown.maxOf(x.of)), color = sea.ink.copy(alpha = .8f), style = type.labelMedium, maxLines = 1)
                     } else {
-                        Text(format(now), Modifier.weight(1f), color = if (hot) cs.error else cs.onSurface, style = type.displayLarge.copy(fontSize = 64.sp, lineHeight = 68.sp, fontFeatureSettings = "tnum"), maxLines = 1, softWrap = false)
-                        Column(Modifier.padding(bottom = 10.dp), horizontalAlignment = Alignment.End) {
-                            Text(tr("最高 ", "Peak ") + format(shown.maxOf(x.of)), color = cs.onSurfaceVariant, style = type.labelLarge)
-                            Text(tr("平均 ", "Mean ") + format(shown.map(x.of).average().toFloat()), color = cs.onSurfaceVariant, style = type.labelLarge)
+                        Text(format(now), Modifier.weight(1f), color = sea.ink, style = type.displayLarge.copy(fontSize = 72.sp, lineHeight = 76.sp, fontFeatureSettings = "tnum"), maxLines = 1, softWrap = false)
+                        Column(Modifier.padding(bottom = 12.dp), horizontalAlignment = Alignment.End) {
+                            Text(tr("最高 ", "Peak ") + format(shown.maxOf(x.of)), color = sea.ink, style = type.titleSmall)
+                            Text(tr("平均 ", "Mean ") + format(shown.map(x.of).average().toFloat()), color = sea.ink, style = type.titleSmall)
                         }
                     }
                 }
             }
         } }
 
-        BoxWithConstraints(Modifier.fillMaxWidth().height(if (twin) 200.dp else 196.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().height(240.dp)) {
             val w = constraints.maxWidth.toFloat()
             val h = constraints.maxHeight.toFloat()
-            fun px(d: androidx.compose.ui.unit.Dp) = with(density) { d.toPx() }
+            fun px(d: Dp) = with(density) { d.toPx() }
             val sky = px(SKY)
             val track = h - sky - px(BED)
-            val base = if (twin) sky + track / 2 else sky + track
-            fun y(v: Float, i: Int = 0): Float { val f = (v / top).coerceIn(0f, 1f); return if (twin) base + (if (i == 0) -f else f) * track / 2 else base - f * track }
-            val tide = series.map { if (live) it.color else lerp(it.color, cs.outline, .7f) }
-            val grid = cs.outlineVariant
+            val base = if (twin) sky + track * .56f else sky + track
+            fun y(v: Float, i: Int = 0): Float { val f = (v / top).coerceIn(0f, 1f); return if (!twin) base - f * track else if (i == 0) base - f * track * .56f else base + f * track * .44f }
             val level = drag ?: mark?.value?.toFloat()
             val armed = mark != null && (mark.on || drag != null)
             val markY = level?.let { y(it) }
-            val current = y(series[0].of(last))
-            val gap = if (markY == null || twin) Float.MAX_VALUE else maxOf(markY - current - px(27.dp), current - markY - px(48.dp))
+            val current = if (twin) base else y(series[0].of(last))
+            val gap = if (markY == null) Float.MAX_VALUE else maxOf(markY - current - px(28.dp), current - markY - px(54.dp))
             // leaves later than it comes, so that a load around the limit does not make it flap
             val was = remember { booleanArrayOf(false) }
             val crowded = gap < px(if (was[0]) 16.dp else 4.dp)
@@ -211,117 +197,122 @@ fun WaterLevel(points: List<Point>, series: List<Series>, hi: Float?, interval: 
                     }
             ) {
                 fun x(t: Long) = if (end == from) plot else plot * (t - from) / (end - from).toFloat()
-                for (g in 0..2) (sky + track * g / 2).let { drawLine(grid, Offset(0f, it), Offset(w, it), 1f) }
-                if (markY != null) {
-                    if (armed) drawRect(cs.error.copy(alpha = .08f), Offset(0f, sky), Size(w, (markY - sky).coerceAtLeast(0f)))
-                    drawLine(if (armed) cs.error else cs.outline, Offset(0f, markY), Offset(w, markY), 1.5f.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())))
-                }
-                series.forEachIndexed { i, s ->
-                    parts.forEach { run ->
-                        if (run.size == 1) drawCircle(tide[i], 2.dp.toPx(), Offset(x(run[0].at), y(s.of(run[0]), i)))
-                        else {
-                            val line = Path()
-                            run.forEachIndexed { k, p -> if (k == 0) line.moveTo(x(p.at), y(s.of(p), i)) else line.lineTo(x(p.at), y(s.of(p), i)) }
-                            water(line, tide[i], x(run.first().at), x(run.last().at), if (twin) base else h, sky, h, twin)
-                        }
+                fun path(run: List<Point>, i: Int) = Path().apply { run.forEachIndexed { k, p -> if (k == 0) moveTo(x(p.at), y(series[i].of(p), i)) else lineTo(x(p.at), y(series[i].of(p), i)) } }
+                if (twin) {
+                    parts.filter { it.size > 1 }.forEach { run ->
+                        val hills = path(run, 0)
+                        val body = Path().apply { addPath(hills); lineTo(x(run.last().at), base); lineTo(x(run.first().at), base); close() }
+                        drawPath(body, Brush.verticalGradient(listOf(sea.mid, sea.surface), sky, base))
+                        drawPath(hills, sea.deep, style = Stroke(2.5f.dp.toPx(), join = StrokeJoin.Round))
                     }
+                    water(Path().apply { moveTo(0f, base); lineTo(w, base) }, 0f, w, sky, h, sea)
+                    parts.filter { it.size > 1 }.forEach { run ->
+                        val mirror = path(run, 1)
+                        val body = Path().apply { addPath(mirror); lineTo(x(run.last().at), base); lineTo(x(run.first().at), base); close() }
+                        drawPath(body, sea.foam.copy(alpha = .5f))
+                        drawPath(mirror, Color.White, style = Stroke(2.5f.dp.toPx(), join = StrokeJoin.Round))
+                    }
+                } else {
+                    // low tide where samples are missing
+                    drawRect(sea.deep, Offset(0f, base), Size(plot, h - base))
+                    parts.forEach { run ->
+                        if (run.size == 1) drawCircle(sea.surface, 3.dp.toPx(), Offset(x(run[0].at), y(series[0].of(run[0]))))
+                        else water(path(run, 0), x(run.first().at), x(run.last().at), sky, h, sea)
+                    }
+                }
+                // the scale lies over water and sky alike
+                if (!twin) for (g in 0..1) (sky + track * g / 2).let { drawLine(sea.ink.copy(alpha = .16f), Offset(0f, it), Offset(w, it), 1.dp.toPx()) }
+                if (markY != null) {
+                    if (armed) drawRect(cs.error.copy(alpha = .13f), Offset(0f, sky), Size(w, (markY - sky).coerceAtLeast(0f)))
+                    drawLine(Color.White.copy(alpha = .85f), Offset(0f, markY), Offset(w, markY), 4.dp.toPx())
+                    drawLine(if (armed) Color(0xFFC62828) else sea.ink.copy(alpha = .7f), Offset(0f, markY), Offset(w, markY), 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 5.dp.toPx())))
                 }
                 if (sel != null) {
                     val sx = x(sel.at)
-                    drawLine(cs.onSurface, Offset(sx, sky - 8.dp.toPx()), Offset(sx, h), 1.dp.toPx())
-                    series.forEachIndexed { i, s -> Offset(sx, y(s.of(sel), i)).let { drawCircle(cs.surface, 7.dp.toPx(), it); drawCircle(tide[i], 5.dp.toPx(), it) } }
+                    val hit = y(series[0].of(sel))
+                    drawLine(sea.ink, Offset(sx, sky - 14.dp.toPx()), Offset(sx, hit), 2.dp.toPx())
+                    drawLine(Color.White, Offset(sx, hit), Offset(sx, h), 2.dp.toPx())
+                    series.forEachIndexed { i, s -> Offset(sx, y(s.of(sel), i)).let { drawCircle(Color.White, 9.dp.toPx(), it); drawCircle(sea.deep, 5.5f.dp.toPx(), it) } }
                 }
             }
 
             // ---- the skiff on the calm water of "now" ----
-            val phase = if (live) rememberInfiniteTransition(label = "sea").animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "phase") else null
-            val levels = series.mapIndexed { i, s -> animateFloatAsState(y(s.of(last), i), Motion.slow(), label = "level") }
+            val phase = if (live) rememberInfiniteTransition(label = "sea").animateFloat(0f, 1f, infiniteRepeatable(tween(if (hot) 1500 else 2600, easing = LinearEasing)), label = "phase") else null
+            val surf by animateFloatAsState(current, Motion.slow(), label = "surf")
             // in the middle of the calm water, or in its left part while the tag takes the right one
-            val boatX = plot + px(24.dp) + (px(CROWDED) - now) / (px(CROWDED) - px(NOW)) * px(14.dp)
-            val hull = cs.primary
-            val ink = cs.onSurface
+            val boatX = plot + px(31.dp) + (px(CROWDED) - now) / (px(CROWDED) - px(NOW)) * px(11.dp)
             Canvas(Modifier.fillMaxSize()) {
                 val p = phase?.value ?: 0f
-                val amp = if (phase != null) 2.dp.toPx() else 0f
-                val len = 38.dp.toPx()
+                val amp = if (phase == null) 0f else if (hot) 4.dp.toPx() else 2.5f.dp.toPx()
+                val len = 42.dp.toPx()
                 fun wave(x: Float) = amp * ((x - plot) / 16.dp.toPx()).coerceIn(0f, 1f) * sin(2 * PI * (x / len - p)).toFloat()
-                if (!twin) skiff(Offset(boatX, levels[0].value + wave(boatX)), if (phase != null) 3.5f * sin(2 * PI * p).toFloat() else 0f, hull, ink, cs.surface)
-                series.forEachIndexed { i, _ ->
-                    val l = levels[i].value
-                    val line = Path().apply { moveTo(plot, l) }
-                    var x = plot
-                    while (x < w) { x = minOf(x + 4f, w); line.lineTo(x, l + wave(x)) }
-                    water(line, tide[i], plot, w, if (twin) base else h, sky, h, twin)
-                }
+                skiff(Offset(boatX, surf + wave(boatX)), if (phase == null) 0f else (if (hot) 7f else 3.5f) * sin(2 * PI * p).toFloat(), p * 2, hull, night)
+                val line = Path().apply { moveTo(plot, surf) }
+                var x = plot
+                while (x < w) { x = minOf(x + 4f, w); line.lineTo(x, surf + wave(x)) }
+                // the front of the water covers the lower half of the hull
+                water(line, plot, w, sky, h, sea)
             }
 
             CapType {
-                val names = if (twin) listOf(sky to format(top), sky + track to format(top)) else listOf(sky to format(top), sky + track / 2 to format(top / 2))
-                names.forEach { (at, t) ->
-                    val covered = markY != null && markY > at - px(18.dp) && markY < at + px(3.dp)
-                    if (!covered) Text(t, Modifier.offset { IntOffset(20.dp.roundToPx(), (at - 18.dp.toPx()).roundToInt()) }, color = cs.onSurfaceVariant, style = type.labelSmall)
+                if (twin) Text(format(top), Modifier.offset { IntOffset(20.dp.roundToPx(), (sky - 18.dp.toPx()).roundToInt()) }, color = sea.ink, style = type.labelSmall)
+                else listOf(sky to format(top), sky + track / 2 to format(top / 2)).forEach { (at, t) ->
+                    val covered = markY != null && markY > at - px(20.dp) && markY < at + px(4.dp)
+                    val wet = y(series[0].of(shown.first())) < at - px(9.dp)
+                    if (!covered) Text(t, Modifier.offset { IntOffset(20.dp.roundToPx(), (at - 18.dp.toPx()).roundToInt()) }, color = if (wet) Color.White else sea.ink, style = type.labelMedium)
                 }
             }
             if (mark != null && markY != null) Tag(mark, level!!, armed, drag != null, track, Modifier.offset { IntOffset((w - 72.dp.toPx()).roundToInt(), (markY - 24.dp.toPx()).roundToInt()) }) { drag = it }
         }
 
-        CapType { Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("${span(end - from)}前", "${span(end - from)} ago"), color = cs.onSurfaceVariant, style = type.labelMedium)
+        CapType { Row(Modifier.fillMaxWidth().background(sea.deep).padding(horizontal = 20.dp).heightIn(min = 38.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("${span(end - from)}前", "${span(end - from)} ago"), color = Color.White, style = type.labelMedium)
             Box(Modifier.weight(1f), Alignment.Center) {
                 if (long) Text(
                     if (all) tr("只看近 10 分钟", "Last 10 min only") else tr("看全部 ${span(end - points.first().at)}", "Show all ${span(end - points.first().at)}"),
-                    Modifier.clip(CircleShape).clickable { all = !all; pick = null }.padding(horizontal = 14.dp, vertical = 8.dp), color = cs.primary, style = type.labelLarge
+                    Modifier.clip(CircleShape).background(Color.White.copy(alpha = .18f)).clickable { all = !all; pick = null }.padding(horizontal = 14.dp, vertical = 6.dp), color = Color.White, style = type.labelLarge
                 )
             }
-            Text(if (live) tr("现在", "Now") else clock(end), color = cs.onSurfaceVariant, style = type.labelMedium)
+            Text(if (live) tr("现在", "Now") else clock(end), color = Color.White, style = type.labelMedium)
         } }
     }
 }
 
-/** Fills between [line] and [floor] and strokes the surface. */
-private fun DrawScope.water(line: Path, c: Color, left: Float, right: Float, floor: Float, top: Float, bottom: Float, flat: Boolean) {
-    val body = Path().apply { addPath(line); lineTo(right, floor); lineTo(left, floor); close() }
-    if (flat) drawPath(body, c.copy(alpha = .2f)) else drawPath(body, Brush.verticalGradient(listOf(c.copy(alpha = .42f), c.copy(alpha = .14f)), top, bottom))
-    drawPath(line, c, style = Stroke(2.5f.dp.toPx(), join = StrokeJoin.Round))
-}
-
-/** The bird of the app icon, up to its shoulders. */
-private val HEAD by lazy {
-    PathParser().parsePathString(
-        "M22,130 C16,104 17,80 26,64 C33,51 45,44 57,44 C57,39 60,35.5 64.5,35 C68,34.6 70.6,37.4 69.6,40.4 C68.9,42.4 66.6,42.6 65.8,45 C80,48 89,60 91,76 C92.5,88 100,97 118,101 L130,130 Z " +
-            "M30.1,66 a8.4,8.4 0 1,0 16.8,0 a8.4,8.4 0 1,0 -16.8,0 Z M57.7,65 a9.8,9.8 0 1,0 19.6,0 a9.8,9.8 0 1,0 -19.6,0 Z M46,75.5 C49.5,71.8 56.5,71.6 60.5,75 C59.5,79.5 56,82.6 53.2,82.6 C50.2,82.6 47,79.6 46,75.5 Z"
-    ).toPath().apply { fillType = PathFillType.EvenOdd }
-}
-private val PUPILS by lazy {
-    PathParser().parsePathString("M31.2,63.6 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0 Z M58.8,62.2 a5.8,5.8 0 1,0 11.6,0 a5.8,5.8 0 1,0 -11.6,0 Z").toPath()
-}
-
-/** [at] is where the water meets the hull. */
-private fun DrawScope.skiff(at: Offset, tilt: Float, hull: Color, ink: Color, paper: Color) {
-    val u = 1.dp.toPx()
-    withTransform({ translate(at.x, at.y); rotate(tilt, Offset.Zero) }) {
-        withTransform({ scale(.36f * u, .36f * u, Offset.Zero); translate(-57f, -102f) }) {
-            clipRect(10f, 20f, 112f, 90f) {
-                // eyes and beak are holes in the head
-                drawCircle(paper, 9f, Offset(38.5f, 66f)); drawCircle(paper, 10.4f, Offset(67.5f, 65f)); drawOval(paper, Offset(45.6f, 72f), Size(15.4f, 11f))
-                drawPath(HEAD, ink)
-                drawPath(PUPILS, ink)
-            }
+/** The top of a page without a chart: one big line of text over a calm sea. */
+@Composable
+fun Harbour(label: String, title: String, note: String, live: Boolean, sea: Sea, hull: Color, night: Boolean) {
+    val type = MaterialTheme.typography
+    Box(Modifier.fillMaxWidth().height(268.dp)) {
+        val phase = if (live) rememberInfiniteTransition(label = "sea").animateFloat(0f, 1f, infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "phase") else null
+        Canvas(Modifier.fillMaxSize()) {
+            val p = phase?.value ?: 0f
+            val amp = if (phase == null) 0f else 3.dp.toPx()
+            val len = 64.dp.toPx()
+            val y0 = size.height - 74.dp.toPx()
+            fun wave(x: Float) = amp * sin(2 * PI * (x / len - p)).toFloat()
+            val bx = size.width - 66.dp.toPx()
+            skiff(Offset(bx, y0 + wave(bx)), if (phase == null) 0f else 4f * sin(2 * PI * p).toFloat(), p * 2, hull, night)
+            val line = Path().apply { moveTo(0f, y0 + wave(0f)) }
+            var x = 0f
+            while (x < size.width) { x = minOf(x + 6f, size.width); line.lineTo(x, y0 + wave(x)) }
+            water(line, 0f, size.width, y0 - 30.dp.toPx(), size.height, sea)
         }
-        val boat = Path().apply { moveTo(-21 * u, -5 * u); lineTo(21 * u, -5 * u); quadraticTo(18 * u, 7 * u, 9 * u, 7 * u); lineTo(-9 * u, 7 * u); quadraticTo(-18 * u, 7 * u, -21 * u, -5 * u); close() }
-        drawPath(boat, hull)
+        CapType { Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
+            Text(label, color = sea.ink, style = type.titleSmall)
+            Text(title, color = sea.ink, style = type.displayMedium, maxLines = 1, softWrap = false)
+            Text(note, Modifier.padding(top = 2.dp, end = 90.dp), color = sea.ink, style = type.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        } }
     }
 }
 
 /** Sticks out from the edge of the screen at the height of the limit. Drag it to move the limit, tap it for exact settings. */
 @Composable
 private fun Tag(mark: FloodMark, level: Float, armed: Boolean, dragging: Boolean, track: Float, modifier: Modifier, move: (Float?) -> Unit) {
-    val cs = MaterialTheme.colorScheme
     val view = LocalView.current
     val now by rememberUpdatedState(mark)
     val grow by animateFloatAsState(if (dragging) 1.15f else 1f, Motion.fast(), label = "grow")
-    val bg = if (dragging) cs.error else if (armed) cs.errorContainer else cs.surfaceContainerHighest
-    val fg = if (dragging) cs.onError else if (armed) cs.onErrorContainer else cs.onSurfaceVariant
+    val bg = if (armed) Color(0xFFC62828) else Color.White
+    val fg = if (armed) Color.White else Color(0xFF3A3F45)
     Box(
         modifier.size(72.dp, 48.dp).semantics {
             contentDescription = mark.label

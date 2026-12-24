@@ -20,7 +20,7 @@ Connects straight to your **Linux servers**, needs **nothing installed** on them
 <p align="center">
   <img src="docs/images/dashboard.webp" width="19%" alt="仪表盘 Dashboard">
   <img src="docs/images/detail.webp" width="19%" alt="服务器详情 Server page">
-  <img src="docs/images/live.webp" width="19%" alt="正在监控 Live view">
+  <img src="docs/images/flood.webp" width="19%" alt="告警线 Alert level">
   <img src="docs/images/dark.webp" width="19%" alt="纯黑主题 Pure black theme">
   <img src="docs/images/motion.gif" width="19%" alt="动效 Motion">
 </p>
@@ -30,6 +30,7 @@ Connects straight to your **Linux servers**, needs **nothing installed** on them
 | 中文 | English |
 |------|---------|
 | 监控 CPU、内存、磁盘、网速、进程、挂载点和网卡，带历史曲线 | CPU, memory, disk, network, processes, mounts and interfaces, with history charts |
+| 负载画成水位：手指横滑读取任意时刻的数值，直接在图上拖动告警线 | Load drawn as a water level: slide a finger to read any moment, drag the alert level on the chart |
 | 阈值告警、离线与恢复提醒，可在后台持续监控 | Threshold, offline and recovery alerts, optionally in the background |
 | 终端：xterm-256color、多会话、中文显示与输入、快捷键栏 | Terminal: xterm-256color, multiple sessions, CJK display and input, key bar |
 | SSH 密钥：导入 OpenSSH / PEM / PKCS#8 / PuTTY 文件，生成密钥，一键安装公钥 | SSH keys: import OpenSSH / PEM / PKCS#8 / PuTTY files, generate, install on a server |
@@ -103,6 +104,8 @@ app/src/main/java/dev/skiff/ssh
   Term.kt  TerminalView.kt     # 终端仿真与绘制 terminal emulator and view
   Store.kt  Model.kt           # 加密存储与数据结构 encrypted storage and models
   Motion.kt  Chrome.kt  Art.kt # 动效、底栏、封面图形 motion, floating bar, cover art
+  ServerScreen.kt              # 服务器页 the page of a server
+  WaterLevel.kt                # 水位图、告警线、小船 history chart, alert level, the skiff
   *Screen.kt                   # 界面 UI
 app/src/test                   # 单元测试 unit tests
 app/src/androidTest            # 端到端测试 end-to-end tests

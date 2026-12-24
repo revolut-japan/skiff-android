@@ -1,5 +1,23 @@
 # 更新日志 Changelog
 
+## 1.3.0 — 2026-12-24
+
+服务器页重做 A new server page
+
+原来的封面页、数字列表页和“正在监控”页内容重复，切换靠隐藏手势，现在合并成一页，交互和界面都重新设计。
+
+- **五个读数就是导航**：CPU、内存、磁盘、网络、系统一直显示在顶部，点哪个就看哪个，也可以左右滑动翻页
+- **负载画成水位**：小船浮在当前数值上；手指在图上横滑，可以读取任意时刻的数值；离线期间的曲线会断开，不再连成一条直线
+- **告警线直接在图上拖**：CPU、内存、磁盘都可以，原来只有 CPU；点一下铃铛标签可以精确设置
+- **进程点开看详情**：完整命令、已运行时间，可复制；内存页按内存占用排序，磁盘页列出全部挂载点
+- **系统信息逐行排列**，点一行即可复制，不再挤成一段
+- **点标题切换服务器**，切换后停留在同一个读数，方便对比
+- **终端和 Docker 固定在底部**，不再盖住内容；已经有终端会话时会回到原来的会话
+- 连不上服务器时，页内直接显示原因和“重新连接”按钮
+- 网络图上传、下载分列上下，不靠颜色区分
+
+The cover, the list and the live view showed the same data and were switched by hidden gestures. They are now one page: five readings that act as tabs, load drawn as a water level that can be read with a finger, alert levels for CPU, memory and disk that are dragged on the chart, processes that unfold, facts that copy on tap, a server switcher in the title, and buttons that no longer cover the content.
+
 ## 1.2.1 — 2026-12-24
 
 修复 Fixed
