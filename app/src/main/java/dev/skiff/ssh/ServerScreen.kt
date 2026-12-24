@@ -2,23 +2,16 @@ package dev.skiff.ssh
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -44,11 +37,8 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -66,13 +56,11 @@ import kotlin.math.roundToInt
 
 // One page per server. The five readings at the top are the navigation: each opens what explains it.
 
-private const val CPU = 0
-private const val MEM = 1
-private const val DISK = 2
-private const val NET = 3
-private const val SYS = 4
-private val SIDE = 18.dp
-private val ONLINE = Color(0xFF2FA84F)
+const val CPU = 0
+const val MEM = 1
+const val DISK = 2
+const val NET = 3
+const val SYS = 4
 
 private fun setAlert(id: String, f: (AlertCfg) -> AlertCfg) = Store.update { d -> d.copy(servers = d.servers.map { if (it.id == id) it.copy(alert = f(it.alert)) else it }) }
 
@@ -96,50 +84,32 @@ fun ServerScreen(data: AppData, states: Map<String, ServerState>, page: Screen.D
     val hot = above(s, st)
     val seas = seas(dark, dark && data.settings.amoled, st.status == Status.OFFLINE, hot)
     val ink by animateColorAsState(seas[pager.targetPage].ink, Motion.effects(), label = "ink")
-    val abyss by animateColorAsState(seas[pager.targetPage].abyss, Motion.effects(), label = "abyss")
-    val hull = MaterialTheme.colorScheme.primary
+    val sand by animateColorAsState(seas[pager.targetPage].sand, Motion.effects(), label = "sand")
+    val hull = artColor(s.id)
     // on wide screens the floating bar stays, so the page ends above it
     val end = if (wide) bottomInset() + 76.dp * LocalBar.current.value.coerceIn(0f, 1f) else 0.dp
     val shape = if (wide) RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp) else RoundedCornerShape(0.dp)
-    BoxWithConstraints(Modifier.fillMaxSize().clip(shape).background(abyss)) {
+    BoxWithConstraints(Modifier.fillMaxSize().clip(shape).background(sand)) {
         // beside the floating bar, and on a phone on its side, there is no room for a second bar
         val low = wide || maxHeight < 480.dp
         val off = st.status == Status.OFFLINE
-        Sky(seas, pager, dark, live, off, topInset() + if (off) 220.dp else 148.dp, Modifier.fillMaxSize().padding(bottom = end))
+        Sky(seas, { pager.currentPage + pager.currentPageOffsetFraction }, live, topInset() + if (off) 220.dp else 148.dp, Modifier.fillMaxSize().padding(bottom = end), off)
         Column(Modifier.fillMaxSize().padding(top = topInset(), bottom = end)) {
             CompositionLocalProvider(LocalContentColor provides ink) {
                 Header(data, states, s, st, low, ink) { Nav.push(Screen.Detail(it, pager.currentPage)) }
                 Readings(st, seas, hot, dark, ink, pager) { scope.launch { pager.animateScrollToPage(it) } }
             }
             AnimatedVisibility(st.status == Status.OFFLINE, enter = expandVertically(Motion.default()) + fadeIn(Motion.effects()), exit = shrinkVertically(Motion.default()) + fadeOut(Motion.effects())) { Trouble(s, st) }
-            HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth().drawWithContent {
-                drawContent()
-                val edge = 18.dp.toPx()
-                if (!low) drawRect(Brush.verticalGradient(listOf(abyss.copy(alpha = 0f), abyss), size.height - edge, size.height), Offset(0f, size.height - edge), Size(size.width, edge))
-            }, key = { it }) { i ->
+            HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), key = { it }) { i ->
                 val sea = seas[i]
-                val list = rememberLazyListState()
-                val rise = if (live) rememberInfiniteTransition(label = "air").animateFloat(0f, 1f, infiniteRepeatable(tween(60_000, easing = LinearEasing)), label = "rise") else null
-                SeaTheme(sea, dark) { CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-                    LazyColumn(
-                        // everything below the first item, which holds the surface, is under water
-                        Modifier.fillMaxSize().drawWithContent {
-                            val floor = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }?.let { (it.offset + it.size).toFloat() } ?: 0f
-                            if (floor < size.height) {
-                                drawRect(Brush.verticalGradient(listOf(sea.deep, sea.abyss), floor, size.height), Offset(0f, floor), Size(size.width, size.height - floor))
-                                bubbles(floor, rise?.value ?: .4f, sea.foam)
-                            }
-                            drawContent()
-                            // scrolled under water, the bar with the readings floats on the surface
-                            if (floor <= 0f) drawRect(sea.foam, size = Size(size.width, 3.dp.toPx()))
-                        }, list, PaddingValues(bottom = 20.dp + if (low && !wide) bottomInset() else 0.dp)
-                    ) {
+                Submerged(sea) {
+                    SeaList(sea, live, rememberLazyListState(), 12.dp + if (low && !wide) bottomInset() else 0.dp, 28.dp + if (low && !wide) bottomInset() else 0.dp) {
                         val m = st.metrics
                         val look = Look(sea, hull, dark, live)
                         when {
                             i == SYS -> system(data, s, st, look)
                             m == null -> {
-                                item { if (off) Harbour(tr("离线", "Offline"), tr("没有读数", "No readings"), tr("连上以后这里会显示水位", "The water level appears once it is connected"), false, sea, hull, dark) else Harbour(tr("正在连接", "Connecting"), tr("马上就好", "One moment"), "${s.host}:${s.port}", true, sea, hull, dark) }
+                                item { if (off) Harbour(tr("离线", "Offline"), tr("没有读数", "No readings"), tr("连上以后这里会显示水位", "The water level appears once it is connected"), false, sea, hull) else Harbour(tr("正在连接", "Connecting"), tr("马上就好", "One moment"), "${s.host}:${s.port}", true, sea, hull) }
                                 if (i != NET) item { AlertCard(data, s) }
                             }
                             i == CPU -> cpu(data, s, st, m, look)
@@ -148,9 +118,9 @@ fun ServerScreen(data: AppData, states: Map<String, ServerState>, page: Screen.D
                             else -> network(data, st, m, look)
                         }
                     }
-                } }
+                }
             }
-            if (!low) Actions(s, st, abyss)
+            if (!low) Actions(s, st, sand)
         }
     }
 }
@@ -244,15 +214,8 @@ private fun Readings(st: ServerState, seas: List<Sea>, hot: List<Boolean>, dark:
                 val sea = seas[i]
                 Column(
                     press.modifier.width(cell).padding(horizontal = 3.dp).height(68.dp).clip(press.shape).drawBehind {
-                        drawRect(if (dark) Color.White.copy(alpha = .13f) else Color.White.copy(alpha = .72f))
                         // the filling stays pale enough for the text on it
-                        val y = size.height * (1 - level.coerceIn(0f, 1f))
-                        val a = 3.dp.toPx() * (if (level > .97f) 0f else 1f)
-                        val top = Path().apply {
-                            moveTo(0f, y); cubicTo(size.width * .3f, y - 2 * a, size.width * .6f, y + 2 * a, size.width, y - a * .3f)
-                            lineTo(size.width, size.height); lineTo(0f, size.height); close()
-                        }
-                        drawPath(top, sea.surface.copy(alpha = if (dark) .75f else .5f))
+                        tank(level, Color.White.copy(alpha = if (dark) .13f else .72f), sea.surface.copy(alpha = if (dark) .75f else .5f))
                     }.selectable(on, src, ripple(), role = Role.Tab) { go(i) }, Arrangement.Center, Alignment.CenterHorizontally
                 ) {
                     // the same height for Latin and Chinese names
@@ -366,7 +329,7 @@ private fun LazyListScope.system(data: AppData, s: Server, st: ServerState, look
     val i = st.info
     val e = st.exit
     item {
-        Harbour(tr("已连续运行", "Up for"), st.metrics?.let { uptime(it.uptimeSec) } ?: "–", i?.os.orEmpty(), look.live, look.sea, look.hull, look.dark)
+        Harbour(tr("已连续运行", "Up for"), st.metrics?.let { uptime(it.uptimeSec) } ?: "–", i?.os.orEmpty(), look.live, look.sea, look.hull)
     }
     item { Board(Icons.Default.Dns, tr("这台服务器", "This server"), tr("点一行即可复制", "Tap a row to copy it")) {
         Fact(Icons.Default.Place, tr("地址", "Address"), "${s.user}@${s.host}:${s.port}", true)
@@ -393,38 +356,6 @@ private fun LazyListScope.system(data: AppData, s: Server, st: ServerState, look
 }
 
 // ---- cards ----
-@Composable
-private fun Badge(icon: ImageVector, color: Color, ink: Color) = Box(Modifier.size(38.dp).background(color, RoundedCornerShape(13.dp)), Alignment.Center) { Icon(icon, null, Modifier.size(21.dp), tint = ink) }
-
-/** A card that lies in the water. */
-@Composable
-private fun Board(icon: ImageVector, title: String, note: String? = null, trailing: @Composable () -> Unit = {}, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit = {}) {
-    val cs = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).clip(RoundedCornerShape(28.dp)).background(if (cs.surface.luminance() < .3f) cs.surfaceContainer else cs.surface).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(top = 14.dp, bottom = 14.dp)) {
-        Row(Modifier.padding(horizontal = SIDE), verticalAlignment = Alignment.CenterVertically) {
-            Badge(icon, cs.primary, cs.onPrimary)
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-                if (note != null) Text(note, color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-            }
-            trailing()
-        }
-        content()
-    }
-}
-
-@Composable
-private fun Rule(f: Float?, color: Color = MaterialTheme.colorScheme.primary) {
-    val back = MaterialTheme.colorScheme.primaryContainer
-    if (f == null) return Spacer(Modifier.height(2.dp))
-    val x by animateFloatAsState(f.coerceIn(0f, 1f), Motion.slow(), label = "rule")
-    Canvas(Modifier.fillMaxWidth().padding(horizontal = SIDE).height(9.dp)) {
-        val r = CornerRadius(size.height / 2)
-        drawRoundRect(back, cornerRadius = r)
-        if (x > .002f) drawRoundRect(Brush.horizontalGradient(listOf(color.copy(alpha = .65f), color)), size = Size((size.width * x).coerceAtLeast(size.height), size.height), cornerRadius = r)
-    }
-}
-
 @Composable
 private fun Stats(vararg v: Pair<String, String>) {
     val cs = MaterialTheme.colorScheme
@@ -481,7 +412,7 @@ private fun Processes(id: String, list: List<Proc>, byMem: Boolean) {
                 Column(Modifier.fillMaxWidth().clickable { open = if (on) null else p.pid }.padding(top = 12.dp)) {
                     Row(Modifier.padding(horizontal = SIDE), verticalAlignment = Alignment.CenterVertically) {
                         val c = artColor(p.name)
-                        Box(Modifier.size(38.dp).background(c, RoundedCornerShape(13.dp)), Alignment.Center) { CapType { Text(p.name.trimStart('(', '[').take(1).uppercase(), color = c.ink(), style = MaterialTheme.typography.titleMedium) } }
+                        Monogram(p.name, c)
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                             Text(p.name, style = MaterialTheme.typography.titleMedium, maxLines = if (on) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
                             Text("${p.user} · ${p.pid}", color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)

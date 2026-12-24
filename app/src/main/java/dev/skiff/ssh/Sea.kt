@@ -6,7 +6,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -28,11 +27,14 @@ import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.random.Random
 
-// The scenery of a server's page. Every reading has a sea of its own; the sky changes while pages are swiped.
+// The scenery behind every page: a sky for the title, water below it, and the sea bed at the bottom of the screen.
+// The five readings of a server have a sea each, other pages borrow one of these or take the colour of the theme.
 
 /** Sky from top to horizon, water from the surface to the ground, and the colour of text on the sky. */
 class Sea(val skyTop: Color, val skyLow: Color, val surface: Color, val mid: Color, val deep: Color, val abyss: Color, val ink: Color) {
     val foam get() = lerp(surface, Color.White, .72f)
+    val night get() = ink.luminance() > .5f
+    val sand get() = if (abyss == Color.Black) Color(0xFF0D0B08) else lerp(abyss, Color(0xFFE9C58F), if (night) .10f else .18f)
 }
 
 private val DAY = arrayOf(
@@ -78,6 +80,35 @@ fun seas(dark: Boolean, black: Boolean, fog: Boolean, storm: List<Boolean>): Lis
     }
 }
 
+private val CALM = List(5) { false }
+
+/** The sea of one of the five readings, for pages that have to do with it. */
+@Composable
+fun pageSea(i: Int): Sea {
+    val cs = MaterialTheme.colorScheme
+    return seas(cs.surface.luminance() < .3f, cs.background == Color.Black, false, CALM)[i]
+}
+
+/** A sea in the colour of the Material theme. */
+@Composable
+fun themeSea(): Sea {
+    val cs = MaterialTheme.colorScheme
+    val dark = cs.surface.luminance() < .3f
+    val black = cs.background == Color.Black
+    return remember(cs.primary, dark, black) {
+        val hsl = FloatArray(3).also { ColorUtils.colorToHSL(cs.primary.toArgb(), it) }
+        // a grey wallpaper gives a grey sea
+        val k = (hsl[1] / .3f).coerceIn(0f, 1f)
+        /** Yellow and green look brighter than blue at the same lightness; [most] keeps white text readable on all of them. */
+        fun c(s: Float, l: Float, most: Float = 1f): Color {
+            var x = l
+            while (true) { val r = Color(ColorUtils.HSLToColor(floatArrayOf(hsl[0], s * k, x))); if (r.luminance() <= most || x < .02f) return r; x -= .01f }
+        }
+        if (dark) Sea(if (black) Color.Black else c(.65f, .06f), c(.6f, .22f, .05f), c(.62f, .5f, .25f), c(.65f, .33f, .10f), c(.66f, .17f, .035f), if (black) Color.Black else c(.66f, .11f, .015f), c(.9f, .94f))
+        else Sea(c(.95f, .86f), lerp(c(.8f, .94f), Color(0xFFFFF1DC), .7f), c(.74f, .54f, .30f), c(.76f, .43f, .14f), c(.8f, .29f, .06f), c(.8f, .18f, .025f), c(.75f, .15f, .02f))
+    }
+}
+
 /** Buttons, switches and cards of a page take their Material colours from its sea. */
 @Composable
 fun SeaTheme(sea: Sea, dark: Boolean, content: @Composable () -> Unit) =
@@ -86,16 +117,18 @@ fun SeaTheme(sea: Sea, dark: Boolean, content: @Composable () -> Unit) =
 /** Where the sun stands on each page, clear of the text there. */
 private val SUN = floatArrayOf(.64f, .64f, .64f, .92f, .64f)
 
-/** The backdrop of the whole page. [below] is where the bar with the readings ends. */
+/** The backdrop of a whole page. [place] runs through [seas] while pages are swiped, [below] is where the sun may rise. */
 @Composable
-fun Sky(seas: List<Sea>, pager: PagerState, dark: Boolean, moving: Boolean, fog: Boolean, below: Dp, modifier: Modifier) {
+fun Sky(seas: List<Sea>, place: () -> Float, moving: Boolean, below: Dp, modifier: Modifier, fog: Boolean = false, noon: Float? = null) {
+    val dark = seas[0].night
     val drift = if (moving) rememberInfiniteTransition(label = "sky").animateFloat(0f, 1f, infiniteRepeatable(tween(90_000, easing = LinearEasing)), label = "drift") else null
     val stars = remember { Random(7).let { r -> List(52) { Triple(r.nextFloat(), r.nextFloat(), r.nextFloat()) } } }
     Canvas(modifier) {
-        val at = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, seas.lastIndex.toFloat())
-        val i = at.toInt().coerceAtMost(seas.lastIndex - 1)
+        val at = place().coerceIn(0f, seas.lastIndex.toFloat())
+        val i = at.toInt()
+        val j = (i + 1).coerceAtMost(seas.lastIndex)
         val f = at - i
-        fun mix(c: (Sea) -> Color) = lerp(c(seas[i]), c(seas[i + 1]), f)
+        fun mix(c: (Sea) -> Color) = lerp(c(seas[i]), c(seas[j]), f)
         val low = mix { it.skyLow }
         val t = drift?.value ?: .3f
         val top = below.toPx()
@@ -103,7 +136,7 @@ fun Sky(seas: List<Sea>, pager: PagerState, dark: Boolean, moving: Boolean, fog:
         if (dark) stars.forEachIndexed { k, (x, y, z) ->
             drawCircle(Color.White, (.6f + z * 1.1f) * density, Offset(x * size.width, y * (top + 190.dp.toPx())), alpha = (.35f + .4f * z) * (.7f + .3f * sin(2 * PI * (t * 30 + k * .37f)).toFloat()))
         }
-        val sun = Offset(size.width * (SUN[i] + (SUN[i + 1] - SUN[i]) * f), top + 56.dp.toPx())
+        val sun = Offset(size.width * (noon ?: (SUN[i] + (SUN[j] - SUN[i]) * f)), top + 56.dp.toPx())
         val r = 25.dp.toPx()
         val light = if (fog) (if (dark) Color(0xFF8D949C) else Color(0xFFF7F8F6)) else if (dark) Color(0xFFF6EFD2) else Color(0xFFFFCE54)
         if (!fog) drawCircle(Brush.radialGradient(listOf(light.copy(alpha = if (dark) .28f else .6f), light.copy(alpha = 0f)), sun, r * 3), r * 3, sun)
@@ -141,17 +174,51 @@ fun DrawScope.water(line: Path, left: Float, right: Float, top: Float, floor: Fl
     drawPath(line, sea.foam, style = Stroke(3.dp.toPx(), join = StrokeJoin.Round))
 }
 
-/** Air bubbles that rise between the cards. */
-fun DrawScope.bubbles(from: Float, t: Float, c: Color) {
+/** Life between the cards: bubbles, a few fish, and weed on the sea bed. */
+fun DrawScope.depths(from: Float, t: Float, sea: Sea) {
     val h = size.height - from
     if (h <= 0) return
+    drawRect(Brush.verticalGradient(listOf(sea.deep, sea.abyss), from, size.height), Offset(0f, from), Size(size.width, h))
     for (k in 0 until 14) {
         val a = (k * .618f) % 1f
         val y = 1f - (a + t * (1 + k % 3)) % 1f
         val x = if (k % 2 == 0) (k * .137f) % .06f else 1f - (k * .173f) % .06f
         val r = (1.6f + k % 4) * density
-        drawCircle(c, r, Offset(size.width * (if (k % 5 == 0) (k * .29f) % 1f else x) + 3 * density * sin(2 * PI * (t * 9 + a)).toFloat(), from + h * y), alpha = .35f, style = Stroke(1.2f * density))
+        drawCircle(sea.foam, r, Offset(size.width * (if (k % 5 == 0) (k * .29f) % 1f else x) + 3 * density * sin(2 * PI * (t * 9 + a)).toFloat(), from + h * y), alpha = .35f, style = Stroke(1.2f * density))
     }
+    val span = size.width + 120 * density
+    FISH.forEachIndexed { k, c ->
+        val way = if (k % 2 == 0) 1f else -1f
+        val x = (k * .37f + t * (1 + k % 2)) % 1f * span - 60 * density
+        val y = from + h * (.2f + .19f * k) + 5 * density * sin(2 * PI * (t * 14 + k * .3f)).toFloat()
+        fish(Offset(if (way > 0) x else size.width - x, y), (1f - .13f * k) * density, way, lerp(c, sea.deep, if (sea.night) .45f else .25f), t * 60)
+    }
+    // weed and the dunes behind the cards
+    val floor = size.height - 26 * density
+    if (floor < from) return
+    val weed = lerp(Color(0xFF37B27A), sea.abyss, if (sea.night) .6f else .35f)
+    for ((x, n) in WEED) for (k in 0 until n) {
+        val tall = (34 + (k * 17) % 26) * density
+        val foot = Offset(size.width * x + k * 8 * density, floor + 20 * density)
+        val sway = 7 * density * sin(2 * PI * (t * 16 + k * .21f + x)).toFloat()
+        drawPath(Path().apply { moveTo(foot.x, foot.y); cubicTo(foot.x - sway, foot.y - tall * .4f, foot.x + sway * 1.6f, foot.y - tall * .7f, foot.x + sway, foot.y - tall) }, weed, style = Stroke(4 * density, cap = StrokeCap.Round))
+    }
+    dune(26 * density, .2f, lerp(sea.sand, sea.abyss, .5f))
+}
+
+private val FISH = listOf(Color(0xFFFF8A5C), Color(0xFFFFD166), Color(0xFFE8F1FF), Color(0xFFFF6F91))
+private val WEED = listOf(.05f to 4, .83f to 5)
+
+/** Sand along the bottom edge, [tall] pixels high. The cards sink behind it. */
+fun DrawScope.dune(tall: Float, shift: Float, c: Color) {
+    val y = size.height - tall
+    val a = 5 * density
+    drawPath(Path().apply {
+        moveTo(0f, y + a * sin(2 * PI * shift).toFloat())
+        val n = 24
+        for (i in 1..n) lineTo(size.width * i / n, y + a * sin(2 * PI * (shift + i * 1.7f / n)).toFloat())
+        lineTo(size.width, size.height); lineTo(0f, size.height); close()
+    }, c)
 }
 
 /** The bird of the app icon, up to its shoulders. */
@@ -166,23 +233,26 @@ private val PUPILS by lazy {
 }
 private val FEATHER = Color(0xFF15181C)
 
+/** The bird from the shoulders up; [Offset.Zero] is where it sits, one unit is [u] pixels. */
+fun DrawScope.bird(u: Float, night: Boolean) = withTransform({ scale(.36f * u, .36f * u, Offset.Zero); translate(-57f, -102f) }) {
+    clipRect(8f, 20f, 112f, 90f) {
+        if (night) drawPath(HEAD, Color.White.copy(alpha = .55f), style = Stroke(5f))
+        // eyes and beak are holes in the head
+        drawCircle(Color.White, 9f, Offset(38.5f, 66f)); drawCircle(Color.White, 10.4f, Offset(67.5f, 65f)); drawOval(Color(0xFFFF9F1C), Offset(45.6f, 71.4f), Size(15.4f, 11.8f))
+        drawPath(HEAD, FEATHER)
+        drawPath(PUPILS, FEATHER)
+    }
+}
+
 /** The skiff with its bird. [at] is where the water meets the hull, [flap] runs from 0 to 1 and moves the pennant. */
-fun DrawScope.skiff(at: Offset, tilt: Float, flap: Float, hull: Color, night: Boolean) {
-    val u = 1.3f.dp.toPx()
+fun DrawScope.skiff(at: Offset, tilt: Float, flap: Float, hull: Color, night: Boolean, size: Float = 1f, bird: Boolean = true) {
+    val u = 1.3f.dp.toPx() * size
     withTransform({ translate(at.x, at.y); rotate(tilt, Offset.Zero) }) {
         // pennant at the stern
         drawLine(Color(0xFFF7E9D0), Offset(-17 * u, -5 * u), Offset(-17 * u, -27 * u), 1.4f * u, StrokeCap.Round)
         val w = 2.2f * u * sin(2 * PI * flap).toFloat()
-        drawPath(Path().apply { moveTo(-17 * u, -27 * u); quadraticTo(-23 * u, -27 * u + w, -29 * u, -23.5f * u); quadraticTo(-23 * u, -20 * u + w, -17 * u, -19.5f * u); close() }, Color(0xFFFFB627))
-        withTransform({ scale(.36f * u, .36f * u, Offset.Zero); translate(-57f, -102f) }) {
-            clipRect(8f, 20f, 112f, 90f) {
-                if (night) drawPath(HEAD, Color.White.copy(alpha = .55f), style = Stroke(5f))
-                // eyes and beak are holes in the head
-                drawCircle(Color.White, 9f, Offset(38.5f, 66f)); drawCircle(Color.White, 10.4f, Offset(67.5f, 65f)); drawOval(Color(0xFFFF9F1C), Offset(45.6f, 71.4f), Size(15.4f, 11.8f))
-                drawPath(HEAD, FEATHER)
-                drawPath(PUPILS, FEATHER)
-            }
-        }
+        drawPath(Path().apply { moveTo(-17 * u, -27 * u); quadraticTo(-23 * u, -27 * u + w, -29 * u, -23.5f * u); quadraticTo(-23 * u, -20 * u + w, -17 * u, -19.5f * u); close() }, if (bird) Color(0xFFFFB627) else Color(0xFFC62828))
+        if (bird) bird(u, night)
         drawPath(Path().apply { moveTo(-21 * u, -5 * u); lineTo(21 * u, -5 * u); quadraticTo(18 * u, 8 * u, 9 * u, 8 * u); lineTo(-9 * u, 8 * u); quadraticTo(-18 * u, 8 * u, -21 * u, -5 * u); close() }, hull)
         drawLine(Color.White, Offset(-20.6f * u, -4.4f * u), Offset(20.6f * u, -4.4f * u), 2.2f * u, StrokeCap.Round)
     }

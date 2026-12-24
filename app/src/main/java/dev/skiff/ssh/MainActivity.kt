@@ -22,34 +22,28 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.graphics.ColorUtils
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.materialkolor.rememberDynamicColorScheme
 
@@ -106,30 +100,12 @@ private val Type = Typography().run {
         bodyLarge.w(m), bodyMedium.w(m), bodySmall.w(m), labelLarge.w(b), labelMedium.w(b), labelSmall.w(b))
 }
 
-class Accents(val plum: Color, val teal: Color, val sky: Color)
-
-/** Three contrasting accents at fixed hue distances from the theme colour. */
-@Composable
-fun accents(): Accents {
-    val p = MaterialTheme.colorScheme.primary
-    val dark = MaterialTheme.colorScheme.surface.luminance() < .3f
-    return remember(p, dark) {
-        val h = FloatArray(3)
-        ColorUtils.colorToHSL(p.toArgb(), h)
-        fun at(turn: Float, s: Float, l: Float) = Color(ColorUtils.HSLToColor(floatArrayOf((h[0] + turn + 360) % 360, s, l)))
-        if (dark) Accents(at(-42f, .45f, .72f), at(184f, .45f, .42f), at(188f, .75f, .72f)) else Accents(at(-42f, .42f, .40f), at(184f, .85f, .24f), at(188f, .95f, .72f))
-    }
-}
-
 /** For the few places whose height is set by the design: type follows the system size only up to [max]. */
 @Composable
 fun CapType(max: Float = 1.15f, content: @Composable () -> Unit) {
     val d = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides if (d.fontScale > max) Density(d.density, max) else d, content = content)
 }
-
-@Composable
-fun cardTint(): Color = MaterialTheme.colorScheme.let { lerp(it.surface, it.primaryContainer, if (it.surface.luminance() < .3f) .3f else .5f) }
 
 @Composable
 fun SkiffTheme(s: Settings, content: @Composable () -> Unit) {
@@ -189,7 +165,7 @@ private fun Root(data: AppData) {
     val show = Chrome.visible && !typing && !inShell && (page == null || wide)
     val bar = animateFloatAsState(if (show) 1f else 0f, if (show) Motion.default() else Motion.effects(), label = "bar")
     CompositionLocalProvider(LocalBar provides bar, LocalWide provides wide) {
-        Box(Modifier.fillMaxSize().backdrop().nestedScroll(Chrome.scroll)) {
+        Box(Modifier.fillMaxSize().background(themeSea().sand).nestedScroll(Chrome.scroll)) {
             Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets.only(WindowInsetsSides.Horizontal))) {
                 if (wide) Panes(page) { s -> if (s == null) Tabs(data, states) else PageOf(data, states, s) }
                 else Pages(page, { s -> if (s == null) Tabs(data, states) else PageOf(data, states, s) })
@@ -225,14 +201,14 @@ private fun Panes(page: Screen?, content: @Composable (Screen?) -> Unit) = BoxWi
     val total = maxWidth
     val f by animateFloatAsState(if (page != null) split else 1f, if (dragging) snap() else Motion.default(), label = "split")
     val left = f.coerceIn(.2f, 1f)
-    Box(Modifier.fillMaxHeight().width(total * left)) { content(null) }
+    Box(Modifier.fillMaxHeight().width(total * left).clip(RoundedCornerShape(topEnd = 28.dp * ((1 - left) * 4).coerceAtMost(1f), bottomEnd = 28.dp * ((1 - left) * 4).coerceAtMost(1f)))) { content(null) }
     if (left < .995f || page != null) Box(Modifier.fillMaxHeight().offset(x = total * left).width(total * (1 - split)).clipToBounds()) {
         Pages(page) { s -> if (s != null) Box(Modifier.fillMaxSize().padding(start = 14.dp)) { content(s) } }
         val grow by animateDpAsState(if (dragging) 64.dp else 44.dp, Motion.fast(), label = "grow")
         Box(
             Modifier.align(Alignment.CenterStart).width(18.dp).fillMaxHeight().draggable(rememberDraggableState { split = (split + it / full).coerceIn(.34f, .62f) }, Orientation.Horizontal,
                 onDragStarted = { dragging = true }, onDragStopped = { dragging = false }), Alignment.Center
-        ) { Box(Modifier.size(if (dragging) 6.dp else 4.dp, grow.coerceAtLeast(20.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = .7f), CircleShape)) }
+        ) { Box(Modifier.size(if (dragging) 6.dp else 4.dp, grow.coerceAtLeast(20.dp)).background(Color.White.copy(alpha = .7f), CircleShape)) }
     }
 }
 
@@ -262,33 +238,5 @@ private fun Tabs(data: AppData, states: Map<String, ServerState>) {
                 }
             }
         }
-    }
-}
-
-/** Heading of a top-level page; it scrolls away with the content. */
-@Composable
-fun BigTitle(t: String, modifier: Modifier = Modifier, trailing: @Composable RowScope.() -> Unit = {}) = Row(modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
-    Text(t, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineMedium, maxLines = 1)
-    trailing()
-}
-
-@Composable
-fun BackButton(tint: Color = MaterialTheme.colorScheme.onSurface, onClick: () -> Unit = { Nav.pop() }) =
-    SpringIconButton(onClick) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("返回", "Back"), tint = tint) }
-
-@Composable
-fun Page(title: String, actions: @Composable RowScope.() -> Unit = {}, fab: @Composable () -> Unit = {}, content: @Composable BoxScope.() -> Unit) {
-    // on wide screens the bar stays, so pages end above it
-    val end = if (LocalWide.current) 76.dp * LocalBar.current.value.coerceIn(0f, 1f) else 0.dp
-    Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets.only(WindowInsetsSides.Top)).windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars).only(WindowInsetsSides.Bottom)).padding(bottom = end)) {
-        Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                BackButton()
-                Text(title, Modifier.weight(1f).padding(horizontal = 8.dp).semantics { heading() }, color = accents().plum, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                actions()
-            }
-            Box(Modifier.weight(1f).fillMaxWidth(), content = content)
-        }
-        Box(Modifier.align(Alignment.BottomEnd).padding(16.dp)) { fab() }
     }
 }

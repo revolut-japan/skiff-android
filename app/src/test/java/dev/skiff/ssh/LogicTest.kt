@@ -213,5 +213,9 @@ class LogicTest {
         assertEquals("FF123456", Store.upgrade(old.copy(settings = Settings(palette = "FF123456"))).settings.palette)
         // a later choice of the wallpaper colours is respected
         assertEquals("dynamic", Store.upgrade(old.copy(version = 2)).settings.palette)
+        // 1.3 replaces the red default, but not a red that was chosen afterwards
+        val red = Settings(palette = "FF9C4032")
+        assertEquals(SEEDS[0], Store.upgrade(old.copy(version = 2, settings = red)).settings.palette)
+        assertEquals("FF9C4032", Store.upgrade(old.copy(version = 3, settings = red)).settings.palette)
     }
 }

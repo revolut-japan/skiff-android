@@ -67,7 +67,7 @@ data class Tunnel(
 val ALL_BADGES = listOf("region", "os", "arch", "kernel", "org", "unlock", "docker", "conns", "updates", "uptime", "latency")
 
 /** Seed colours; the first one is the house style. */
-val SEEDS = listOf("FF9C4032", "FF0B6E8F", "FF3F6837", "FF8C4F12", "FF7B4397", "FFB3315F", "FF3F51B5")
+val SEEDS = listOf("FF1B6EC2", "FF0B7F8F", "FF3F7D37", "FF7B4397", "FFB3315F", "FF9C4032", "FF8C4F12", "FF3F51B5")
 
 val HOME_SECTIONS = listOf("active", "servers", "heat", "tools", "cards", "procs", "sessions", "groups")
 
@@ -91,7 +91,7 @@ data class Settings(
 
 @Serializable
 data class AppData(
-    val version: Int = 2,
+    val version: Int = 3,
     val servers: List<Server> = emptyList(),
     val tunnels: List<Tunnel> = emptyList(),
     val keys: List<SshKey> = emptyList(),

@@ -33,7 +33,6 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -110,7 +109,7 @@ fun WaterLevel(points: List<Point>, series: List<Series>, hi: Float?, interval: 
     var drag by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(pick, touching) { if (pick != null && !touching) { delay(2500); pick = null } }
     if (points.isEmpty()) {
-        Harbour(tr("在线", "Online"), tr("马上就好", "One moment"), tr("正在读取第一组数据", "Reading the first samples"), live, sea, hull, night)
+        Harbour(tr("在线", "Online"), tr("马上就好", "One moment"), tr("正在读取第一组数据", "Reading the first samples"), live, sea, hull)
         return
     }
     val last = points.last()
@@ -277,33 +276,6 @@ fun WaterLevel(points: List<Point>, series: List<Series>, hi: Float?, interval: 
                 )
             }
             Text(if (live) tr("现在", "Now") else clock(end), color = Color.White, style = type.labelMedium)
-        } }
-    }
-}
-
-/** The top of a page without a chart: one big line of text over a calm sea. */
-@Composable
-fun Harbour(label: String, title: String, note: String, live: Boolean, sea: Sea, hull: Color, night: Boolean) {
-    val type = MaterialTheme.typography
-    Box(Modifier.fillMaxWidth().height(268.dp)) {
-        val phase = if (live) rememberInfiniteTransition(label = "sea").animateFloat(0f, 1f, infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "phase") else null
-        Canvas(Modifier.fillMaxSize()) {
-            val p = phase?.value ?: 0f
-            val amp = if (phase == null) 0f else 3.dp.toPx()
-            val len = 64.dp.toPx()
-            val y0 = size.height - 74.dp.toPx()
-            fun wave(x: Float) = amp * sin(2 * PI * (x / len - p)).toFloat()
-            val bx = size.width - 66.dp.toPx()
-            skiff(Offset(bx, y0 + wave(bx)), if (phase == null) 0f else 4f * sin(2 * PI * p).toFloat(), p * 2, hull, night)
-            val line = Path().apply { moveTo(0f, y0 + wave(0f)) }
-            var x = 0f
-            while (x < size.width) { x = minOf(x + 6f, size.width); line.lineTo(x, y0 + wave(x)) }
-            water(line, 0f, size.width, y0 - 30.dp.toPx(), size.height, sea)
-        }
-        CapType { Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
-            Text(label, color = sea.ink, style = type.titleSmall)
-            Text(title, color = sea.ink, style = type.displayMedium, maxLines = 1, softWrap = false)
-            Text(note, Modifier.padding(top = 2.dp, end = 90.dp), color = sea.ink, style = type.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         } }
     }
 }

@@ -1,5 +1,11 @@
 package dev.skiff.ssh
 
+import kotlin.math.sin
+import kotlin.math.PI
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -24,7 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.LinkAnnotation
@@ -56,70 +63,91 @@ fun TerminalScreen(data: AppData, states: Map<String, ServerState>) {
     var hit by remember { mutableStateOf<Hit?>(null) }
     var sel by remember { mutableStateOf<String?>(null) }
     var view by remember { mutableStateOf<TerminalView?>(null) }
-    val cs = MaterialTheme.colorScheme
-    val dark = isDark(data.settings)
-    val term = if (cs.surface == Color.Black) Color.Black else lerp(cs.surface, cs.primaryContainer, .14f)
-    val colors = remember(cs, dark) { TermColors(cs.onSurface.toArgb(), term.toArgb(), cs.primary.toArgb(), cs.primaryContainer.toArgb(), cs.primary.toArgb(), dark) }
-
     if (cur == null) { SessionPicker(data, states); return }
-    Column(Modifier.fillMaxSize().windowInsetsPadding(screenInsets.only(WindowInsetsSides.Top)).windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars).only(WindowInsetsSides.Bottom))) {
-        Row(Modifier.heightIn(min = 60.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            BackButton { Nav.tab = 0 }
-            Text(cur.server.title, Modifier.weight(1f).padding(horizontal = 8.dp), color = accents().plum, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (sel != null) SpringIconButton({ ctx.copy(sel!!); view?.clearSelection() }) { Icon(Icons.Default.ContentCopy, tr("复制", "Copy")) }
-            run {
-                SpringIconButton({
-                    ctx.getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.let { cur.paste(it.toString()) }
-                }) { Icon(Icons.Default.ContentPaste, tr("粘贴", "Paste")) }
-                if (cur.status == Status.OFFLINE) SpringIconButton({ cur.connect() }, spin = 360f) { Icon(Icons.Default.Refresh, tr("重连", "Reconnect")) }
-                SpringIconButton({ Sessions.close(cur) }) { Icon(Icons.Default.LinkOff, tr("关闭会话", "Close session"), tint = cs.error) }
-            }
-            Box {
-                SpringIconButton({ pick = true }) { Icon(Icons.Default.Add, tr("新会话", "New session")) }
-                DropdownMenu(pick, { pick = false }) {
-                    data.servers.forEach { s -> DropdownMenuItem({ Text(s.title) }, { pick = false; Sessions.open(s) }) }
-                    if (data.servers.isEmpty()) DropdownMenuItem({ Text(tr("请先添加服务器", "Add a server first")) }, { pick = false; Nav.push(Screen.Edit(null)) })
+    val sea = pageSea(DISK)
+    Box(Modifier.fillMaxSize().background(sea.sand)) {
+        Sky(listOf(sea), { 0f }, true, topInset() + 24.dp, Modifier.fillMaxSize(), noon = .55f)
+        Submerged(sea) {
+            val cs = MaterialTheme.colorScheme
+            val dark = sea.night
+            val term = if (sea.abyss == Color.Black) Color.Black else card()
+            val colors = remember(cs, dark) { TermColors(cs.onSurface.toArgb(), term.toArgb(), cs.primary.toArgb(), cs.primaryContainer.toArgb(), cs.primary.toArgb(), dark) }
+            Column(Modifier.fillMaxSize().windowInsetsPadding(screenInsets.only(WindowInsetsSides.Top)).windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars).only(WindowInsetsSides.Bottom))) {
+                CompositionLocalProvider(LocalContentColor provides sea.ink) { Row(Modifier.heightIn(min = 60.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BackButton(sea.ink) { Nav.tab = 0 }
+                    Text(cur.server.title, Modifier.weight(1f).padding(horizontal = 8.dp), color = sea.ink, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (sel != null) SpringIconButton({ ctx.copy(sel!!); view?.clearSelection() }) { Icon(Icons.Default.ContentCopy, tr("复制", "Copy")) }
+                    SpringIconButton({
+                        ctx.getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.let { cur.paste(it.toString()) }
+                    }) { Icon(Icons.Default.ContentPaste, tr("粘贴", "Paste")) }
+                    if (cur.status == Status.OFFLINE) SpringIconButton({ cur.connect() }, spin = 360f) { Icon(Icons.Default.Refresh, tr("重连", "Reconnect")) }
+                    SpringIconButton({ Sessions.close(cur) }) { Icon(Icons.Default.LinkOff, tr("关闭会话", "Close session"), tint = cs.error) }
+                    Box {
+                        SpringIconButton({ pick = true }) { Icon(Icons.Default.Add, tr("新会话", "New session")) }
+                        DropdownMenu(pick, { pick = false }) {
+                            data.servers.forEach { s -> DropdownMenuItem({ Text(s.title) }, { pick = false; Sessions.open(s) }) }
+                            if (data.servers.isEmpty()) DropdownMenuItem({ Text(tr("请先添加服务器", "Add a server first")) }, { pick = false; Nav.push(Screen.Edit(null)) })
+                        }
+                    }
+                } }
+                if (Sessions.list.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp)) {
+                    Sessions.list.forEachIndexed { i, s -> SpringChip(s === cur, { Sessions.current = s }, { Text("${i + 1} ${s.server.title}") }) }
+                }
+                Stage(sea, true, 16.dp, 10.dp, scene = {})
+                Column(Modifier.weight(1f).fillMaxWidth().background(Brush.verticalGradient(listOf(sea.deep, sea.sand)))) {
+                    Submerged(sea, true) {
+                        if (cur.status == Status.CONNECTING) WavyLine(Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                        cur.error?.let { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                    }
+                    AndroidView(
+                        { TerminalView(it).also { v -> view = v } },
+                        Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(22.dp)),
+                        update = { v ->
+                            v.onHit = { hit = it }
+                            v.onSelected = { sel = it }
+                            v.style(colors, data.settings.termFont)
+                            v.bind(cur)
+                        }
+                    )
+                    Submerged(sea, true) { KeyBar(cur) }
                 }
             }
         }
-        if (Sessions.list.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp)) {
-            Sessions.list.forEachIndexed { i, s -> SpringChip(s === cur, { Sessions.current = s }, { Text("${i + 1} ${s.server.title}") }) }
-        }
-        if (cur.status == Status.CONNECTING) WavyLine()
-        cur.error?.let { Text(it, Modifier.padding(horizontal = 16.dp), color = cs.error, style = MaterialTheme.typography.bodySmall) }
-        AndroidView(
-            { TerminalView(it).also { v -> view = v } },
-            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(22.dp)),
-            update = { v ->
-                v.onHit = { hit = it }
-                v.onSelected = { sel = it }
-                v.style(colors, data.settings.termFont)
-                v.bind(cur)
-            }
-        )
-        KeyBar(cur)
     }
     hit?.let { LensSheet(it) { hit = null } }
 }
 
 @Composable
-private fun SessionPicker(data: AppData, states: Map<String, ServerState>) = LazyColumn(
-    Modifier.fillMaxSize().melt(topInset() + 2.dp), contentPadding = PaddingValues(18.dp, topInset() + 8.dp, 18.dp, barSpace()), verticalArrangement = Arrangement.spacedBy(10.dp)
-) {
-    item {
-        BigTitle(tr("终端", "Terminal"))
-        Text(if (data.servers.isEmpty()) tr("请先添加服务器", "Add a server first") else tr("选择服务器打开终端", "Pick a server to open a terminal"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall)
+private fun SessionPicker(data: AppData, states: Map<String, ServerState>) {
+    val sea = pageSea(DISK)
+    val on = data.servers.count { states[it.id]?.status == Status.ONLINE }
+    SeaPage(tr("终端", "Terminal"), sea, false, stage = {
+        Stage(sea, true, 252.dp, 58.dp, scene = { w -> lighthouse(Offset(size.width - 78.dp.toPx(), w.y), w.t, sea.night) }) {
+            if (data.servers.isEmpty()) Words(sea, tr("还没有服务器", "No servers yet"), tr("请先添加", "Add one first"))
+            else Words(sea, tr("选择服务器打开终端", "Pick a server to open a terminal"), tr("$on 台可连接", "$on ready"), tr("共 ${data.servers.size} 台", "${data.servers.size} in total"))
+        }
+    }) {
+        if (data.servers.isEmpty()) item {
+            Board(Icons.Default.Dns, tr("添加服务器", "Add server"), tr("填好 SSH 地址就能打开终端", "All it takes is an SSH address"), onClick = { Nav.push(Screen.Edit(null)) }, trailing = { Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.primary) })
+        }
+        itemsIndexed(data.servers, key = { _, s -> s.id }) { i, s ->
+            Board(
+                Icons.Default.Terminal, s.title, when (states[s.id]?.status) { Status.ONLINE -> tr("在线", "Online") + (states[s.id]?.latencyMs?.let { " · $it ms" } ?: ""); Status.OFFLINE -> tr("离线", "Offline"); else -> tr("连接中", "Connecting") },
+                { SpringButton({ Nav.terminal(s) }, burst = true) { Text(tr("连接", "Connect")) } }, { Nav.terminal(s) }, Modifier.appear(i), artColor(s.id)
+            ) { Prompt("ssh " + (if (s.port == 22) "" else "-p ${s.port} ") + "${s.user}@${s.host}") }
+        }
     }
-    itemsIndexed(data.servers, key = { _, s -> s.id }) { i, s ->
-        SpringCard({ Nav.terminal(s) }, Modifier.fillMaxWidth().appear(i), 24.dp) {
-            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                ShapeArt(artShape(s.id), artColor(s.id), 60.dp) { Cover(s, states[s.id] ?: ServerState(), Modifier.fillMaxSize()) }
-                Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                    Text(s.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${s.user}@${s.host}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                SpringTonalButton({ Nav.terminal(s) }, burst = true) { Text(tr("连接", "Connect")) }
-            }
+}
+
+/** A small terminal window showing the command that is about to run. */
+@Composable
+private fun Prompt(cmd: String) {
+    val blink = rememberClock(1100)
+    Column(Modifier.fillMaxWidth().padding(start = SIDE, end = SIDE, top = 12.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF14181D)).padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) { listOf(0xFFFF5F57, 0xFFFEBC2E, 0xFF28C840).forEach { Box(Modifier.size(8.dp).background(Color(it), CircleShape)) } }
+        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(buildAnnotatedString { withStyle(SpanStyle(Color(0xFF7EE787))) { append("$ ") }; append(cmd) }, Modifier.weight(1f, false), color = Color(0xFFE6EDF3), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Box(Modifier.padding(start = 6.dp).size(8.dp, 16.dp).graphicsLayer { alpha = if (blink.value < .55f) 1f else 0f }.background(Color(0xFF7EE787)))
         }
     }
 }
@@ -190,7 +218,7 @@ private const val DOCKER = "D=docker; docker ps >/dev/null 2>&1 || D='sudo -n do
 
 @Composable
 fun DockerScreen(data: AppData, id: String) {
-    val s = data.servers.find { it.id == id } ?: return Page("Docker") {}
+    val s = data.servers.find { it.id == id } ?: return
     val scope = rememberCoroutineScope()
     var list by remember { mutableStateOf<List<Container>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -223,26 +251,36 @@ fun DockerScreen(data: AppData, id: String) {
         }
     }
     LaunchedEffect(id) { while (true) { load(); delay(8000) } }
-    Page("Docker · ${s.title}", { SpringIconButton({ scope.launch { load() } }, spin = 360f) { Icon(Icons.Default.Refresh, tr("刷新", "Refresh")) } }) {
-        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (list == null && error == null) item { WavyLine() }
-            error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
-            if (list?.isEmpty() == true) item { Text(tr("没有容器", "No containers")) }
-            items(list.orEmpty(), key = { it.id }) { c ->
-                val on = c.state == "running"
-                Section(c.name) {
-                    Text(c.image, style = MaterialTheme.typography.bodyMedium)
-                    Text(c.status, color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    if (c.ports.isNotBlank()) Text(c.ports, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-                    if (busy == c.id) WavyLine()
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (on) {
-                            SpringTextButton({ stopping = c to "stop" }, enabled = busy == null) { Text(tr("停止", "Stop"), color = MaterialTheme.colorScheme.error) }
-                            SpringTextButton({ stopping = c to "restart" }, enabled = busy == null) { Text(tr("重启", "Restart")) }
-                        } else SpringTextButton({ act(c, "start") }, enabled = busy == null) { Text(tr("启动", "Start")) }
-                        Spacer(Modifier.weight(1f))
-                        SpringTonalButton({ Nav.push(Screen.Logs(id, c.id, c.name)) }) { Text(tr("日志", "Logs")) }
-                    }
+    val sea = pageSea(CPU)
+    val boxes = list.orEmpty().sortedByDescending { it.state == "running" }
+    val up = boxes.count { it.state == "running" }
+    fun paint(c: Container) = CARGO[boxes.indexOf(c).coerceAtLeast(0) % CARGO.size]
+    SeaPage("Docker · ${s.title}", sea, true, actions = { SpringIconButton({ scope.launch { load() } }, spin = 360f) { Icon(Icons.Default.Refresh, tr("刷新", "Refresh"), tint = sea.ink) } }, stage = {
+        Stage(sea, true, 256.dp, 60.dp, scene = { w -> cargo(Offset(size.width - 118.dp.toPx(), w.y), 1.2f * sin(2 * PI * w.t).toFloat(), boxes.map { if (it.state == "running") paint(it) else Color(0xFFA6AEB8) }, sea.night) }) {
+            if (list == null) Words(sea, "Docker", if (error == null) tr("正在清点", "Counting") else tr("看不到容器", "Out of sight"))
+            else Words(sea, tr("容器", "Containers"), if (boxes.isEmpty()) tr("没有容器", "None") else tr("$up 个运行中", "$up running"), if (boxes.isEmpty()) "" else tr("共 ${boxes.size} 个", "${boxes.size} in total"))
+        }
+    }) {
+        if (list == null && error == null) item { Submerged(sea, true) { WavyLine(Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) } }
+        error?.let { e -> item { Board(Icons.Default.ErrorOutline, tr("出错了", "Something went wrong"), e, badge = MaterialTheme.colorScheme.error) } }
+        items(boxes, key = { it.id }) { c ->
+            val on = c.state == "running"
+            Board(Icons.Default.ViewInAr, c.name, c.image, modifier = Modifier.animateItem(), badge = if (on) paint(c) else Color(0xFF87909B)) {
+                Row(Modifier.padding(start = SIDE, end = SIDE, top = 10.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
+                    Box(Modifier.size(9.dp).background(if (on) ONLINE else Color(0xFF9AA3AD), CircleShape))
+                    Text(c.status, style = MaterialTheme.typography.labelLarge)
+                }
+                if (c.ports.isNotBlank()) FlowRow(Modifier.padding(start = SIDE, end = SIDE, top = 8.dp), Arrangement.spacedBy(6.dp), Arrangement.spacedBy(6.dp)) {
+                    c.ports.split(", ").forEach { Text(it, Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 12.dp, vertical = 5.dp), color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) }
+                }
+                if (busy == c.id) WavyLine(Modifier.padding(start = SIDE, end = SIDE, top = 10.dp))
+                Row(Modifier.padding(start = 10.dp, end = SIDE, top = 8.dp), Arrangement.spacedBy(2.dp)) {
+                    if (on) {
+                        SpringTextButton({ stopping = c to "stop" }, enabled = busy == null) { Text(tr("停止", "Stop"), color = MaterialTheme.colorScheme.error) }
+                        SpringTextButton({ stopping = c to "restart" }, enabled = busy == null) { Text(tr("重启", "Restart")) }
+                    } else SpringTextButton({ act(c, "start") }, enabled = busy == null) { Text(tr("启动", "Start")) }
+                    Spacer(Modifier.weight(1f))
+                    SpringTonalButton({ Nav.push(Screen.Logs(id, c.id, c.name)) }) { Text(tr("日志", "Logs")) }
                 }
             }
         }
@@ -293,10 +331,10 @@ fun LogsScreen(s: Screen.Logs) {
     }
     LaunchedEffect(lines.lastOrNull()?.first, follow) { if (follow && lines.isNotEmpty()) state.scrollToItem(lines.size - 1) }
     LaunchedEffect(state.isScrollInProgress) { if (state.isScrollInProgress) follow = !state.canScrollForward }
-    Page(s.name, { SpringIconButton({ follow = !follow }) { MorphIcon(if (follow) Icons.Default.VerticalAlignBottom else Icons.Default.SwapVert, tr("自动滚动", "Follow")) } }) {
+    Page(s.name, pageSea(CPU), actions = { SpringIconButton({ follow = !follow }) { MorphIcon(if (follow) Icons.Default.VerticalAlignBottom else Icons.Default.SwapVert, tr("自动滚动", "Follow")) } }) {
         Column {
-            error?.let { Text(it, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error) }
-            LazyColumn(state = state, contentPadding = PaddingValues(horizontal = 12.dp)) {
+            error?.let { Text(it, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp), color = MaterialTheme.colorScheme.error) }
+            LazyColumn(state = state, contentPadding = PaddingValues(14.dp)) {
                 items(lines, key = { it.first }) { (_, t) -> LogLine(t) { hit = it } }
             }
         }

@@ -49,9 +49,12 @@ object Store {
     /** Brings data written by older versions up to date. */
     fun upgrade(d: AppData): AppData {
         val k = Keys.migrate(d)
-        if (k.version >= 2) return k
+        var s = k.settings
         // 1.2 introduced the house colours; whoever prefers the wallpaper can choose it again
-        return k.copy(version = 2, settings = if (k.settings.palette == "dynamic") k.settings.copy(palette = SEEDS[0]) else k.settings)
+        if (k.version < 2 && s.palette == "dynamic") s = s.copy(palette = SEEDS[0])
+        // and 1.3 went to sea: the red of 1.2 was the default, blue is the new one
+        if (k.version < 3 && s.palette == "FF9C4032") s = s.copy(palette = SEEDS[0])
+        return k.copy(version = maxOf(k.version, 3), settings = s)
     }
 
     @Synchronized

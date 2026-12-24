@@ -20,11 +20,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -36,9 +33,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
-import kotlin.math.PI
-import kotlin.math.roundToInt
-import kotlin.math.sin
 
 /** The floating bar hides while reading downwards and returns on the way back up. */
 object Chrome {
@@ -65,72 +59,21 @@ val screenInsets: WindowInsets @Composable get() = WindowInsets.systemBars.union
 /** Room that scrolling content leaves for the floating bar. */
 @Composable fun barSpace(): Dp = bottomInset() + 92.dp
 
-/** The warm wash behind everything. */
-@Composable
-fun Modifier.backdrop(): Modifier {
-    val cs = MaterialTheme.colorScheme
-    if (cs.background == Color.Black) return background(Color.Black)
-    val top = lerp(cs.surface, cs.primaryContainer, .55f)
-    return background(Brush.verticalGradient(listOf(top, lerp(cs.surface, cs.primaryContainer, .16f), lerp(cs.surface, cs.primaryContainer, .24f))))
-}
-
-/** Opaque everywhere except for holes that shrink towards the bottom. Used to punch content into halftone dots. */
-private fun halftone(step: Int, height: Int): ImageBitmap {
-    val bmp = ImageBitmap(step, height)
-    val c = Canvas(bmp)
-    c.drawRect(0f, 0f, step.toFloat(), height.toFloat(), Paint().apply { color = Color.Black })
-    val hole = Paint().apply { blendMode = BlendMode.Clear; isAntiAlias = true }
-    val dy = step / 2f
-    val rows = (height / dy).toInt() + 1
-    for (j in 0..rows) {
-        val r = step * (.56f - .3f * j / rows)
-        val y = j * dy
-        if (j and 1 == 0) { c.drawCircle(Offset(0f, y), r, hole); c.drawCircle(Offset(step.toFloat(), y), r, hole) } else c.drawCircle(Offset(step / 2f, y), r, hole)
-    }
-    return bmp
-}
-
-/** Content dissolves into halftone dots behind the floating bar and is cut by a wavy edge at [top]. */
-@Composable
-fun Modifier.melt(top: Dp, phase: () -> Float = { 0f }): Modifier {
-    val bar = LocalBar.current
-    val band = bottomInset() + 74.dp
-    val density = LocalDensity.current
-    val h = with(density) { band.toPx().roundToInt().coerceAtLeast(1) }
-    val dots = remember(density, h) { ShaderBrush(ImageShader(halftone(with(density) { 6.dp.toPx().roundToInt().coerceAtLeast(4) }, h), TileMode.Repeated, TileMode.Clamp)) }
-    return graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
-        val edge = Path()
-        onDrawWithContent {
-            drawContent()
-            val t = bar.value.coerceIn(0f, 1f)
-            if (t > .01f) translate(0f, size.height - h) { drawRect(dots, size = Size(size.width, h.toFloat()), alpha = t, blendMode = BlendMode.DstOut) }
-            val y = top.toPx()
-            val amp = 2.5f.dp.toPx()
-            val len = 46.dp.toPx()
-            edge.rewind()
-            edge.moveTo(0f, -1f); edge.lineTo(0f, y)
-            var x = 0f
-            while (x <= size.width + 6) { edge.lineTo(x, y + amp * sin(2 * PI * (x + phase()) / len).toFloat()); x += 6 }
-            edge.lineTo(size.width, -1f); edge.close()
-            drawPath(edge, Color.Black, blendMode = BlendMode.DstOut)
-        }
-    }
-}
-
 // ---- floating bar ----
 @Composable
-private fun BarIcon(icon: ImageVector, label: String, on: Boolean, strong: Color, onClick: () -> Unit) {
+private fun BarIcon(icon: ImageVector, label: String, on: Boolean, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
     val p = held(src)
     val view = LocalView.current
     val w by animateDpAsState((if (on) 58.dp else 44.dp) + if (p) 8.dp else 0.dp, Motion.fast(), label = "w")
     val c by animateDpAsState(if (p) 14.dp else 24.dp, Motion.fast(), label = "c")
-    val bg by animateColorAsState(if (on) strong else strong.copy(alpha = 0f), Motion.effects(), label = "bg")
+    val cs = MaterialTheme.colorScheme
+    val bg by animateColorAsState(if (on) cs.primary else cs.primary.copy(alpha = 0f), Motion.effects(), label = "bg")
     Box(
         Modifier.width(max(w, 20.dp)).fillMaxHeight().clip(RoundedCornerShape(max(c, 0.dp))).background(bg)
             .selectable(on, src, ripple(), role = Role.Tab) { view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); onClick() }
             .semantics { contentDescription = label }, Alignment.Center
-    ) { Icon(icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer) }
+    ) { Icon(icon, null, Modifier.size(22.dp), tint = if (on) cs.onPrimary else cs.onSurface) }
 }
 
 fun summary(st: ServerState): String {
@@ -142,32 +85,38 @@ fun summary(st: ServerState): String {
     }
 }
 
-/** The server in focus, filled up to its CPU load; opens its page. */
+/** The server in focus as a tank filled up to its CPU load; opens its page. */
 @Composable
-private fun NowPill(data: AppData, states: Map<String, ServerState>, strong: Color, modifier: Modifier) {
+private fun NowPill(data: AppData, states: Map<String, ServerState>, modifier: Modifier) {
     val s = Nav.focused(data, states)
     val cs = MaterialTheme.colorScheme
     val src = remember { MutableInteractionSource() }
     val c by animateDpAsState(if (held(src)) 14.dp else 24.dp, Motion.fast(), label = "c")
     val shape = RoundedCornerShape(max(c, 0.dp))
     if (s == null) {
-        Box(modifier.fillMaxHeight().clip(shape).background(strong).clickable(src, ripple()) { Nav.push(Screen.Edit(null)) }, Alignment.Center) {
+        Box(modifier.fillMaxHeight().clip(shape).background(cs.primaryContainer).clickable(src, ripple()) { Nav.push(Screen.Edit(null)) }, Alignment.Center) {
             Text(tr("添加第一台服务器", "Add your first server"), style = MaterialTheme.typography.labelLarge, color = cs.onPrimaryContainer, maxLines = 1)
         }
         return
     }
     val st = states[s.id] ?: ServerState()
-    val fill by animateFloatAsState((st.metrics?.cpu ?: 0f) / 100f, Motion.slow(), label = "fill")
-    val ink = cs.primary.copy(alpha = .28f)
+    val off = st.status == Status.OFFLINE
+    val hull = artColor(s.id)
+    val (back, water) = tints(if (off) cs.error else hull)
+    val fill by animateFloatAsState(if (off) 0f else (st.metrics?.cpu ?: 0f) / 100f, Motion.slow(), label = "fill")
     Row(
-        modifier.fillMaxHeight().clip(shape).background(strong).drawBehind { drawRect(ink, size = Size(size.width * fill.coerceIn(0f, 1f), size.height)) }
+        modifier.fillMaxHeight().clip(shape).drawBehind { tank(fill, back, water) }
             .clickable(src, ripple()) { Nav.push(Screen.Detail(s.id)) }.semantics { contentDescription = tr("当前服务器", "Current server") }.padding(start = 6.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Cover(s, st, Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)))
+        Box(Modifier.size(36.dp).background(if (off) cs.error else hull, CircleShape), Alignment.Center) {
+            val m = st.metrics
+            if (off) Icon(Icons.Default.CloudOff, null, Modifier.size(18.dp), tint = cs.onError)
+            else Text(if (m == null || st.history.isEmpty()) "–" else "${m.cpu.toInt()}", color = hull.ink(), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+        }
         Column(Modifier.weight(1f).padding(start = 8.dp, end = 6.dp)) {
-            Text(s.title, Modifier.basicMarquee(iterations = 2), style = MaterialTheme.typography.labelLarge, color = cs.onPrimaryContainer, maxLines = 1)
-            Text(summary(st), style = MaterialTheme.typography.labelSmall, color = cs.onPrimaryContainer.copy(alpha = .75f), maxLines = 1)
+            Text(s.title, Modifier.basicMarquee(iterations = 2), style = MaterialTheme.typography.labelLarge, color = cs.onSurface, maxLines = 1)
+            Text(summary(st), style = MaterialTheme.typography.labelSmall, color = cs.onSurface.copy(alpha = .8f), maxLines = 1)
         }
     }
 }
@@ -195,18 +144,17 @@ fun ServerMenu(s: Server, open: Boolean, inPage: Boolean = false, dismiss: () ->
 @Composable
 fun FloatingBar(data: AppData, states: Map<String, ServerState>, t: State<Float>, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
-    val strong = lerp(cs.primaryContainer, cs.primary, .26f)
     fun tab(i: Int) { Nav.stack.clear(); Nav.tab = i }
     Surface(
         modifier.graphicsLayer { translationY = (1 - t.value) * (size.height + 60); alpha = t.value.coerceIn(0f, 1f) }
             .navigationBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp).widthIn(max = 560.dp).fillMaxWidth(),
-        CircleShape, cs.primaryContainer.copy(alpha = .95f)
+        CircleShape, if (themeIsDark()) cs.surfaceContainerHigh else cs.surface, shadowElevation = 6.dp
     ) { CapType {
         Row(Modifier.padding(6.dp).height(48.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-            BarIcon(Icons.Default.Home, tr("首页", "Home"), Nav.tab == 0, strong) { tab(0) }
-            NowPill(data, states, strong, Modifier.weight(1f))
-            BarIcon(Icons.Default.Terminal, tr("终端", "Terminal"), Nav.tab == 1, strong) { tab(1) }
-            BarIcon(Icons.Default.Handyman, tr("工具", "Tools"), Nav.tab == 2, strong) { tab(2) }
+            BarIcon(Icons.Default.Home, tr("首页", "Home"), Nav.tab == 0) { tab(0) }
+            NowPill(data, states, Modifier.weight(1f))
+            BarIcon(Icons.Default.Terminal, tr("终端", "Terminal"), Nav.tab == 1) { tab(1) }
+            BarIcon(Icons.Default.Handyman, tr("工具", "Tools"), Nav.tab == 2) { tab(2) }
         }
     } }
 }

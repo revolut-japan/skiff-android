@@ -3,7 +3,6 @@ package dev.skiff.ssh
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,15 +27,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -45,11 +45,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.launch
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.hypot
 import kotlin.math.sin
 
 /** Material 3 Expressive springs. "Spatial" ones overshoot; colour and alpha use [effects], which never does. */
@@ -86,13 +83,12 @@ fun springy(src: InteractionSource, enabled: Boolean, rest: Dp = 20.dp, tight: D
     return Springy(RoundedCornerShape(corner.coerceAtLeast(0.dp)), Modifier.graphicsLayer { scaleX = x; scaleY = y })
 }
 
-// ---- halftone burst ----
-/** A ring of halftone dots that runs outwards from whatever was just confirmed. */
+// ---- splash ----
+/** Rings on the water and a few drops around whatever was just confirmed. */
 object Burst {
     class Item(val center: Offset, val color: Color)
     val live = mutableStateListOf<Item>()
-    fun fire(center: Offset, color: Color) { if (live.size < 4 && center.isSpecified()) live += Item(center, color) }
-    private fun Offset.isSpecified() = !x.isNaN() && !y.isNaN()
+    fun fire(center: Offset, color: Color) { if (live.size < 4 && !center.x.isNaN() && !center.y.isNaN()) live += Item(center, color) }
 }
 
 @Composable
@@ -100,19 +96,18 @@ fun BurstHost() {
     Burst.live.forEach { b ->
         key(b) {
             val t = remember { Animatable(0f) }
-            LaunchedEffect(b) { t.animateTo(1f, tween(720, easing = LinearOutSlowInEasing)); Burst.live.remove(b) }
+            LaunchedEffect(b) { t.animateTo(1f, tween(760, easing = LinearOutSlowInEasing)); Burst.live.remove(b) }
             Canvas(Modifier.fillMaxSize()) {
-                val step = 9.dp.toPx()
-                val reach = 210.dp.toPx()
-                val r = reach * t.value
-                val band = 46.dp.toPx() * (.5f + t.value * .5f)
-                val alpha = (1f - t.value) * .9f
-                val n = (reach / step).toInt() + 1
-                for (j in -n..n) for (i in -n..n) {
-                    val dx = i * step + if (j and 1 == 0) 0f else step / 2
-                    val dy = j * step * .866f
-                    val k = 1f - abs(hypot(dx, dy) - r) / band
-                    if (k > .08f) drawCircle(b.color, step * .42f * k, b.center + Offset(dx, dy), alpha)
+                for (k in 0..2) {
+                    val f = (t.value * 1.3f - k * .15f).coerceIn(0f, 1f)
+                    if (f > 0f) drawCircle(b.color, 150.dp.toPx() * f, b.center, (1 - f) * .8f, Stroke((9 - 2.5f * k).dp.toPx() * (1 - f * .7f)))
+                }
+                for (k in 0 until 12) {
+                    val a = 2 * PI * k / 12 + .2
+                    val r = (70 + 38 * (k % 3)).dp.toPx() * t.value
+                    // drops fly up and fall back
+                    val fall = 90.dp.toPx() * t.value * t.value
+                    drawCircle(b.color, (6.5f - k % 3).dp.toPx() * (1 - t.value), b.center + Offset((cos(a) * r).toFloat(), (sin(a) * r).toFloat() + fall - 40.dp.toPx() * t.value), 1 - t.value * .6f)
                 }
             }
         }
@@ -267,13 +262,6 @@ fun SpringSwitch(on: Boolean, set: (Boolean) -> Unit, enabled: Boolean = true, b
     }, enabled)
 }
 
-@Composable
-fun SpringCard(onClick: () -> Unit, modifier: Modifier = Modifier, rest: Dp = 28.dp, content: @Composable ColumnScope.() -> Unit) {
-    val src = remember { MutableInteractionSource() }
-    val s = springy(src, true, rest, rest / 2, .97f, .97f)
-    Card(onClick, modifier.then(s.modifier), shape = s.shape, colors = CardDefaults.cardColors(cardTint()), interactionSource = src, content = content)
-}
-
 /** Clickable for list rows: a slight squeeze with rounded corners instead of a flat flash. */
 @Composable
 fun Modifier.bouncy(onClick: () -> Unit): Modifier {
@@ -348,14 +336,6 @@ fun MorphIcon(icon: ImageVector, desc: String?, modifier: Modifier = Modifier, t
     AnimatedContent(icon, transitionSpec = { scaleIn(Motion.fast(), .3f) + fadeIn(Motion.effects()) togetherWith scaleOut(Motion.default(), .3f) + fadeOut(Motion.effects()) }, label = "icon") { Icon(it, desc, modifier, tint) }
 }
 
-@Composable
-fun RollingNumber(n: Int, style: TextStyle, color: Color) {
-    AnimatedContent(n, transitionSpec = {
-        val d = if (targetState > initialState) 1 else -1
-        (slideInVertically(Motion.fast<IntOffset>()) { it * d } + fadeIn(Motion.effects())) togetherWith (slideOutVertically(Motion.default<IntOffset>()) { -it * d } + fadeOut(Motion.effects())) using SizeTransform(false)
-    }, label = "number") { Text("$it", style = style, color = color) }
-}
-
 /** Indeterminate progress as a travelling wave. */
 @Composable
 fun WavyLine(modifier: Modifier = Modifier) {
@@ -395,23 +375,40 @@ fun SpringDialog(
     val s = remember { Animatable(.72f) }
     LaunchedEffect(Unit) { s.animateTo(1f, Motion.fast()) }
     val cs = MaterialTheme.colorScheme
+    val sea = themeSea()
+    val sky = if (danger) lerp(sea.skyTop, Color(0xFFE5533D), if (sea.night) .35f else .55f) to lerp(sea.skyLow, Color(0xFFFF9C85), if (sea.night) .25f else .6f) else sea.skyTop to sea.skyLow
+    // on a phone on its side every line counts
+    val roomy = LocalConfiguration.current.screenHeightDp > 480
     BasicAlertDialog(onDismiss) {
         Surface(Modifier.graphicsLayer { scaleX = s.value; scaleY = s.value }, RoundedCornerShape(32.dp), cs.surfaceContainerHigh) {
-            Column(Modifier.padding(24.dp)) {
-                if (danger || icon != null) {
-                    val turn by rememberInfiniteTransition(label = "cookie").animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(6000, easing = LinearEasing)), label = "turn")
-                    Box(Modifier.align(Alignment.CenterHorizontally).size(60.dp).background(if (danger) cs.errorContainer else cs.primaryContainer, CookieShape(.07f, turn)), Alignment.Center) {
-                        CompositionLocalProvider(LocalContentColor provides if (danger) cs.onErrorContainer else cs.onPrimaryContainer) { icon?.invoke() ?: Icon(Icons.Default.Delete, null) }
+            Column {
+                if (roomy) Box(Modifier.fillMaxWidth().height(92.dp)) {
+                    val phase = rememberClock(3600)
+                    Canvas(Modifier.fillMaxSize()) {
+                        val t = phase.value
+                        drawRect(Brush.verticalGradient(listOf(sky.first, sky.second)))
+                        val y = size.height - 24.dp.toPx()
+                        fun wave(x: Float) = 3.dp.toPx() * sin(2 * PI * (x / 64.dp.toPx() - t)).toFloat()
+                        val mid = size.width / 2
+                        val tilt = 5f * sin(2 * PI * t).toFloat()
+                        if (danger || icon != null) inset(mid - 30.dp.toPx(), 22.dp.toPx(), mid - 30.dp.toPx(), 10.dp.toPx()) { buoy(if (danger) Color(0xFFD93025) else Color(0xFFE4572E), tilt * 2) }
+                        else skiff(Offset(size.width - 58.dp.toPx(), y + wave(size.width - 58.dp.toPx())), tilt, t * 2, Color(0xFFE4572E), sea.night, .92f)
+                        val line = Path().apply { moveTo(0f, y + wave(0f)); var x = 0f; while (x < size.width) { x = minOf(x + 6f, size.width); lineTo(x, y + wave(x)) } }
+                        water(line, 0f, size.width, y - 20.dp.toPx(), size.height, sea)
                     }
-                    Spacer(Modifier.height(14.dp))
+                    if (danger || icon != null) Box(Modifier.align(Alignment.TopCenter).padding(top = 22.dp).size(60.dp), Alignment.Center) {
+                        CompositionLocalProvider(LocalContentColor provides if (sea.night) Color.White else if (danger) Color(0xFF8E1B12) else sea.ink) { icon?.invoke() ?: Icon(Icons.Default.Delete, null) }
+                    }
                 }
-                if (title != null) {
-                    Box(if (danger || icon != null) Modifier.align(Alignment.CenterHorizontally) else Modifier) { ProvideTextStyle(MaterialTheme.typography.headlineSmall) { title() } }
-                    Spacer(Modifier.height(14.dp))
+                Column(Modifier.weight(1f, false).padding(start = 24.dp, end = 24.dp, bottom = 22.dp, top = if (roomy) 16.dp else 22.dp)) {
+                    if (title != null) {
+                        ProvideTextStyle(MaterialTheme.typography.headlineSmall) { title() }
+                        Spacer(Modifier.height(12.dp))
+                    }
+                    Box(Modifier.weight(1f, false)) { CompositionLocalProvider(LocalContentColor provides cs.onSurfaceVariant) { ProvideTextStyle(MaterialTheme.typography.bodyMedium) { text() } } }
+                    Spacer(Modifier.height(18.dp))
+                    Row(Modifier.align(Alignment.End), Arrangement.spacedBy(8.dp)) { dismissButton?.invoke(); confirm() }
                 }
-                Box(Modifier.weight(1f, false)) { CompositionLocalProvider(LocalContentColor provides cs.onSurfaceVariant) { ProvideTextStyle(MaterialTheme.typography.bodyMedium) { text() } } }
-                Spacer(Modifier.height(18.dp))
-                Row(Modifier.align(Alignment.End), Arrangement.spacedBy(8.dp)) { dismissButton?.invoke(); confirm() }
             }
         }
     }

@@ -138,10 +138,13 @@ class EndToEndTest {
         val bad = runCatching { SshLink.open(a.copy(password = "nope")).close() }.exceptionOrNull()
         assertTrue("$bad", bad != null && "登录失败" in SshLink.explain(bad))
 
-        ins.runOnMainSync { Nav.tab = 2 }; text("子网计算"); snap("tools")
+        ins.runOnMainSync { Nav.tab = 2 }; text("子网计算"); snap("tools"); swipeUp(); snap("tools-2")
         tap { text("Cron 生成") }; text("接下来"); snap("cron"); ui.pressBack()
         ins.runOnMainSync { Nav.tab = 3 }; text("主题配色"); snap("settings")
         Store.settings { it.copy(theme = "dark", palette = SEEDS[1]) }; ins.runOnMainSync { Nav.tab = 0 }; text("我的服务器"); snap("dashboard-dark-green")
+        for ((i, t) in listOf(1 to "terminals", 2 to "tools", 3 to "settings")) { ins.runOnMainSync { Nav.tab = i }; Thread.sleep(900); snap("dark-$t") }
+        for ((p, t) in listOf(Screen.Docker("a") to "docker", Screen.TunnelList to "tunnels", Screen.KeyList to "keys")) { ins.runOnMainSync { Nav.push(p) }; Thread.sleep(3000); snap("dark-$t"); ins.runOnMainSync { Nav.pop() } }
+        ins.runOnMainSync { Nav.tab = 0 }
         Store.settings { it.copy(palette = SEEDS[3], amoled = true, lang = "en") }; text("My Servers"); snap("dashboard-amoled-purple-en")
         ins.runOnMainSync { Nav.push(Screen.Detail("a")) }; desc("CPU alert level"); snap("server-amoled-en")
         ins.runOnMainSync { Nav.push(Screen.Detail("b", 3)) }; text("Interfaces"); snap("server-amoled-network")
@@ -298,7 +301,7 @@ class EndToEndTest {
         assertTrue("font size not applied: $scale", scale > 1.2f)
         // 16sp is the line height of this style; a clipped node reports only its visible part
         val line = 16 * scale * ctx.resources.displayMetrics.density
-        for (t in listOf("% CPU", "负载 ", "台在线")) text(t).visibleBounds.let { assertTrue("$t is cut off: ${it.height()} < $line", it.height() >= line * .95f) }
+        for (t in listOf("内存 ", "磁盘 ", "已运行 ")) text(t).visibleBounds.let { assertTrue("$t is cut off: ${it.height()} < $line", it.height() >= line * .95f) }
         swipeUp(); snap("large-home-2"); swipeUp(); snap("large-home-3")
         ins.runOnMainSync { Nav.push(Screen.Detail("a")) }; desc("CPU 告警线"); snap("large-cpu")
         for ((t, inside) in listOf("内存" to "已用", "磁盘" to "挂载点", "网络" to "网卡", "系统" to "处理器")) {

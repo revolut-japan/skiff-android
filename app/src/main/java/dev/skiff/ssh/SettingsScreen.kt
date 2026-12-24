@@ -1,5 +1,15 @@
 package dev.skiff.ssh
 
+import kotlin.math.sin
+import kotlin.math.PI
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.Canvas
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -8,7 +18,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,11 +72,15 @@ fun SettingsScreen(data: AppData) {
         }
     }
 
-    Column(Modifier.fillMaxSize().melt(topInset() + 2.dp).verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = topInset() + 8.dp, bottom = barSpace()), Arrangement.spacedBy(10.dp)) {
-        BigTitle(tr("设置", "Settings"))
-        Group(tr("外观", "Appearance")) {
-            Item(Icons.Default.Palette, tr("主题模式", "Theme mode"), themeName(s.theme)) { dialog = "theme" }
-            ListItem({ Text(tr("主题配色", "Colour palette")) }, leadingContent = { Icon(Icons.Default.ColorLens, null) }, supportingContent = {
+    val sea = themeSea()
+    SeaPage(tr("设置", "Settings"), sea, false, stage = {
+        Stage(sea, true, 240.dp, 62.dp, scene = { w -> helm(Offset(size.width - 96.dp.toPx(), w.y - 22.dp.toPx()), 9f * sin(2 * PI * w.t).toFloat()) }) {
+            Words(sea, tr("当前版本", "Version"), BuildConfig.VERSION_NAME, tr("${data.servers.size} 台服务器 · ${themeName(s.theme)}", "${data.servers.size} servers · ${themeName(s.theme)}"))
+        }
+    }) {
+        item { Group(Icons.Default.Palette, Color(0xFFD6457A), tr("外观", "Appearance")) {
+            Item(Icons.Default.BrightnessMedium, tr("主题模式", "Theme mode"), themeName(s.theme)) { dialog = "theme" }
+            ListItem({ Text(tr("主题配色", "Colour palette")) }, leadingContent = { Tile(Icons.Default.ColorLens) }, supportingContent = {
                 FlowRow(Modifier.padding(top = 8.dp), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(8.dp)) {
                     if (Build.VERSION.SDK_INT >= 31) SpringChip(s.palette == "dynamic", { Store.settings { it.copy(palette = "dynamic") } }, { Text(tr("壁纸取色", "Wallpaper")) })
                     SEEDS.forEach { c ->
@@ -83,27 +96,26 @@ fun SettingsScreen(data: AppData) {
             SwitchItem(Icons.Default.DarkMode, tr("纯黑背景", "Pure black"), tr("深色模式下使用，适合 OLED 屏", "In dark mode, for OLED screens"), s.amoled) { v -> Store.settings { it.copy(amoled = v) } }
             Item(Icons.AutoMirrored.Filled.Label, tr("服务器信息", "Server facts"), tr("选择详情页显示的信息", "Choose what the server page shows")) { dialog = "badges" }
             Item(Icons.Default.Translate, tr("语言", "Language"), langName(s.lang)) { dialog = "lang" }
-        }
-        Group(tr("监控", "Monitoring")) {
+        } }
+        item { Group(Icons.Default.Sensors, Color(0xFF17A2A2), tr("监控", "Monitoring")) {
             Item(Icons.Default.Timer, tr("刷新间隔", "Refresh interval"), tr("${s.interval} 秒", "${s.interval} s")) { dialog = "interval" }
-            SwitchItem(Icons.Default.Sensors, tr("后台监控", "Background monitoring"), tr("退出后继续监控并告警，每分钟一次，会增加耗电", "Keep monitoring and alerting once a minute after you leave; uses more battery"), s.background) { v ->
+            SwitchItem(Icons.Default.NotificationsActive, tr("后台监控", "Background monitoring"), tr("退出后继续监控并告警，每分钟一次，会增加耗电", "Keep monitoring and alerting once a minute after you leave; uses more battery"), s.background) { v ->
                 Store.settings { it.copy(background = v) }
                 if (v) act?.requestNotifications()
         }
         SwitchItem(Icons.Default.TravelExplore, tr("出口检测", "Exit IP checks"), tr("由服务器访问 ipinfo、Netflix、YouTube、Claude、Gemini、ChatGPT 判断地区与可用性，结果仅供参考", "The server contacts ipinfo, Netflix, YouTube, Claude, Gemini and ChatGPT; results are estimates"), s.probes) { v -> Store.settings { it.copy(probes = v) } }
-        }
-        Group(tr("连接与安全", "Connections and security")) {
+        } }
+        item { Group(Icons.Default.Shield, Color(0xFFF2A541), tr("连接与安全", "Connections and security")) {
             Item(Icons.Default.Key, tr("SSH 密钥", "SSH keys"), tr("导入密钥文件、生成密钥、安装公钥到服务器", "Import key files, generate keys, install them on servers")) { Nav.push(Screen.KeyList) }
             Item(Icons.Default.SwapHoriz, tr("SSH 隧道", "SSH tunnels"), tr("本地与远程端口转发", "Local and remote port forwarding")) { Nav.push(Screen.TunnelList) }
             SwitchItem(Icons.Default.VisibilityOff, tr("隐私模式", "Privacy mode"), tr("禁止截屏、录屏和最近任务预览", "Block screenshots, recording and recents previews"), s.privacy) { v -> Store.settings { it.copy(privacy = v) } }
             Item(Icons.Default.Backup, tr("加密备份", "Encrypted backup"), tr("可保存到本机或 Google Drive", "Save to this device or Google Drive")) { dialog = "backup" }
             Item(Icons.Default.Restore, tr("恢复备份", "Restore backup"), tr("会替换当前全部数据", "Replaces all current data")) { dialog = "restore" }
             Item(Icons.Default.DeleteForever, tr("清除敏感数据", "Clear secure data"), tr("删除所有密码与私钥", "Delete all passwords and private keys"), true) { dialog = "clear" }
-        }
-        Group(tr("终端", "Terminal")) {
+        } }
+        item { Group(Icons.Default.Terminal, Color(0xFF8E5BD6), tr("终端", "Terminal")) {
             Item(Icons.Default.FormatSize, tr("终端字号", "Terminal font size"), "${s.termFont} sp") { dialog = "font" }
-        }
-        Text("Skiff ${BuildConfig.VERSION_NAME}", Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } }
     }
 
     val close = { dialog = null }
@@ -148,10 +160,10 @@ private fun badgeName(b: String) = when (b) {
 }
 
 @Composable
-private fun Group(t: String, content: @Composable ColumnScope.() -> Unit) = Column {
-    Text(t, Modifier.padding(start = 4.dp, bottom = 6.dp), style = MaterialTheme.typography.titleMedium)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(cardTint()).padding(vertical = 4.dp), content = content)
-}
+private fun Group(icon: ImageVector, c: Color, t: String, content: @Composable ColumnScope.() -> Unit) = Board(icon, t, badge = c) { Spacer(Modifier.height(4.dp)); content() }
+
+@Composable
+private fun Tile(ic: ImageVector, danger: Boolean = false) = MaterialTheme.colorScheme.let { Badge(ic, if (danger) it.errorContainer else it.primaryContainer, if (danger) it.onErrorContainer else it.onPrimaryContainer) }
 
 @Composable
 private fun clear() = ListItemDefaults.colors(Color.Transparent, leadingIconColor = MaterialTheme.colorScheme.primary)
@@ -159,12 +171,12 @@ private fun clear() = ListItemDefaults.colors(Color.Transparent, leadingIconColo
 @Composable
 private fun Item(ic: ImageVector, t: String, sub: String, danger: Boolean = false, f: () -> Unit) {
     val c = if (danger) MaterialTheme.colorScheme.error else Color.Unspecified
-    ListItem({ Text(t, color = c) }, Modifier.bouncy(f), supportingContent = { Text(sub) }, leadingContent = { Icon(ic, null, tint = if (danger) c else LocalContentColor.current) }, colors = clear())
+    ListItem({ Text(t, color = c) }, Modifier.bouncy(f), supportingContent = { Text(sub) }, leadingContent = { Tile(ic, danger) }, colors = clear())
 }
 
 @Composable
 private fun SwitchItem(ic: ImageVector, t: String, sub: String, on: Boolean, set: (Boolean) -> Unit) =
-    ListItem({ Text(t) }, Modifier.bouncy { set(!on) }, supportingContent = { Text(sub) }, leadingContent = { Icon(ic, null) }, trailingContent = { SpringSwitch(on, set, burst = true) }, colors = clear())
+    ListItem({ Text(t) }, Modifier.bouncy { set(!on) }, supportingContent = { Text(sub) }, leadingContent = { Tile(ic) }, trailingContent = { SpringSwitch(on, set, burst = true) }, colors = clear())
 
 @Composable
 private fun <T> Choose(title: String, opts: List<Pair<T, String>>, cur: T, close: () -> Unit, set: (T) -> Unit) = SpringDialog(close, { SpringTextButton(close) { Text(tr("取消", "Cancel")) } }, title = { Text(title) }, text = {
@@ -179,30 +191,64 @@ private fun <T> Choose(title: String, opts: List<Pair<T, String>>, cur: T, close
 fun TunnelScreen(data: AppData) {
     val states by Tunnels.states.collectAsStateWithLifecycle()
     var edit by remember { mutableStateOf<Tunnel?>(null) }
-    Page(tr("SSH 隧道", "SSH tunnels"), fab = {
+    val sea = pageSea(MEM)
+    val up = data.tunnels.count { it.id in states && states[it.id].let { e -> e != null && e.isEmpty() } }
+    SeaPage(tr("SSH 隧道", "SSH tunnels"), sea, true, fab = {
         if (data.servers.isNotEmpty()) SpringFab({ edit = Tunnel(serverId = data.servers.first().id) }) { Icon(Icons.Default.Add, tr("添加隧道", "Add tunnel")) }
+    }, stage = {
+        Stage(sea, true, 284.dp, 146.dp, under = { w ->
+            val y = w.y + 74.dp.toPx() + 4.dp.toPx() * sin(2 * PI * w.t).toFloat()
+            submarine(Offset(size.width - 104.dp.toPx(), y), w.t, y - w.y, sea.night)
+        }, scene = {}) {
+            Words(sea, tr("从水下连到服务器的内网", "Below the surface to private ports"), if (data.tunnels.isEmpty()) tr("还没有隧道", "No tunnels") else tr("$up 条运行中", "$up running"), if (data.tunnels.isEmpty()) "" else tr("共 ${data.tunnels.size} 条", "${data.tunnels.size} in total"))
+        }
     }) {
-        LazyColumn(contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (data.tunnels.isEmpty()) item { Text(if (data.servers.isEmpty()) tr("请先添加服务器", "Add a server first") else tr("还没有隧道。本地转发可在手机上访问服务器内网端口。", "No tunnels yet. A local forward opens a server-side port on your phone.")) }
-            items(data.tunnels, key = { it.id }) { t ->
-                val known = t.id in states
-                val err = states[t.id]
-                Section(t.name.ifBlank { if (t.remote) tr("远程转发", "Remote forward") else tr("本地转发", "Local forward") }) {
-                    val server = data.servers.find { it.id == t.serverId }?.title ?: "?"
-                    Text(if (t.remote) "$server:127.0.0.1:${t.bindPort} → ${tr("手机", "phone")} → ${t.destHost}:${t.destPort}" else "${tr("手机", "phone")} 127.0.0.1:${t.bindPort} → $server → ${t.destHost}:${t.destPort}", style = MaterialTheme.typography.bodyMedium)
-                    if (known && !err.isNullOrEmpty()) Text(err, color = MaterialTheme.colorScheme.error)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        val on = known && err.isNullOrEmpty()
-                        SpringSwitch(on, { if (it) Tunnels.start(t) else Tunnels.stop(t.id) })
-                        Text(if (known && err == null) tr("  连接中…", "  Connecting…") else if (on) tr("  运行中", "  Running") else tr("  已停止", "  Stopped"), Modifier.weight(1f))
-                        SpringIconButton({ edit = t }, enabled = !on) { Icon(Icons.Default.Edit, tr("编辑", "Edit")) }
-                        DeleteButton({ Tunnels.stop(t.id); Store.update { d -> d.copy(tunnels = d.tunnels - t) } })
-                    }
+        if (data.tunnels.isEmpty()) item {
+            Board(Icons.Default.SwapHoriz, tr("隧道是什么", "What tunnels do"), if (data.servers.isEmpty()) tr("请先添加服务器", "Add a server first") else tr("本地转发可以在手机上访问服务器内网的端口，点右下角添加。", "A local forward opens a server-side port on your phone. Add one with the button below."))
+        }
+        items(data.tunnels, key = { it.id }) { t ->
+            val known = t.id in states
+            val err = states[t.id]
+            val on = known && err.isNullOrEmpty()
+            val server = data.servers.find { it.id == t.serverId }
+            val phone = tr("手机", "Phone")
+            Board(
+                if (t.remote) Icons.Default.SouthWest else Icons.Default.NorthEast, t.name.ifBlank { if (t.remote) tr("远程转发", "Remote forward") else tr("本地转发", "Local forward") },
+                if (known && err == null) tr("连接中…", "Connecting…") else if (on) tr("运行中", "Running") else tr("已停止", "Stopped"), modifier = Modifier.animateItem(),
+                trailing = { SpringSwitch(on, { if (it) Tunnels.start(t) else Tunnels.stop(t.id) }, burst = true) }
+            ) {
+                val ends = listOf(Triple(Icons.Default.PhoneAndroid, phone, if (t.remote) "" else ":${t.bindPort}"), Triple(Icons.Default.Dns, server?.title ?: "?", if (t.remote) ":${t.bindPort}" else ""), Triple(Icons.Default.Lan, t.destHost, ":${t.destPort}"))
+                Route(if (t.remote) listOf(ends[1], ends[0], ends[2]) else ends, on && err != null)
+                if (known && !err.isNullOrEmpty()) Text(err, Modifier.padding(horizontal = SIDE), color = MaterialTheme.colorScheme.error)
+                Row(Modifier.fillMaxWidth().padding(horizontal = SIDE), Arrangement.End) {
+                    SpringIconButton({ edit = t }, enabled = !on) { Icon(Icons.Default.Edit, tr("编辑", "Edit")) }
+                    DeleteButton({ Tunnels.stop(t.id); Store.update { d -> d.copy(tunnels = d.tunnels - t) } })
                 }
             }
         }
     }
     edit?.let { TunnelDialog(it, data) { edit = null } }
+}
+
+/** The stations of a connection in the order in which data is asked for; dots travel along while it is open. */
+@Composable
+private fun Route(ends: List<Triple<ImageVector, String, String>>, moving: Boolean) {
+    val cs = MaterialTheme.colorScheme
+    val clock = if (moving) rememberClock(1100) else null
+    Box(Modifier.fillMaxWidth().padding(horizontal = SIDE, vertical = 12.dp).clip(RoundedCornerShape(20.dp)).background(cs.primaryContainer.copy(alpha = .55f)).padding(vertical = 12.dp, horizontal = 6.dp)) {
+        Canvas(Modifier.matchParentSize()) {
+            val y = 22.dp.toPx()
+            val gap = 9.dp.toPx()
+            drawLine(cs.primary.copy(alpha = if (moving) 1f else .4f), Offset(size.width / 6, y), Offset(size.width * 5 / 6, y), 3.5f.dp.toPx(), StrokeCap.Round, PathEffect.dashPathEffect(floatArrayOf(.1f, gap), -(clock?.value ?: 0f) * gap))
+        }
+        Row { ends.forEach { (icon, name, port) ->
+            Column(Modifier.weight(1f).padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(44.dp).background(cs.primary, CircleShape), Alignment.Center) { Icon(icon, null, Modifier.size(22.dp), tint = cs.onPrimary) }
+                Text(name, Modifier.padding(top = 6.dp), color = cs.onPrimaryContainer, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                if (port.isNotEmpty()) Text(port, color = cs.onPrimaryContainer, style = MaterialTheme.typography.labelLarge, fontFamily = FontFamily.Monospace)
+            }
+        } }
+    }
 }
 
 @Composable

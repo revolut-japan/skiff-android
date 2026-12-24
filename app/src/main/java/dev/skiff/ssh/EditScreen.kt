@@ -1,5 +1,7 @@
 package dev.skiff.ssh
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -90,9 +92,12 @@ fun Toggle(title: String, sub: String?, on: Boolean, enabled: Boolean = true, se
     SpringSwitch(on, set, enabled)
 }
 
+/** A block of results inside a sheet. */
 @Composable
-fun Section(title: String, content: @Composable ColumnScope.() -> Unit) = Card(Modifier.fillMaxWidth(), RoundedCornerShape(24.dp), CardDefaults.cardColors(cardTint(), MaterialTheme.colorScheme.onSurface)) {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+fun Section(title: String, content: @Composable ColumnScope.() -> Unit) = Column(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = .55f)).padding(16.dp), Arrangement.spacedBy(8.dp)
+) {
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onPrimaryContainer) {
         Text(title, style = MaterialTheme.typography.titleMedium)
         content()
     }
@@ -125,10 +130,10 @@ fun EditScreen(data: AppData, page: Screen.Edit) {
     val import = rememberKeyImporter { edit(page.draft.value!!.copy(keyId = it.id)); byKey = true }
     val ready = s.copy(host = s.host.trim(), user = s.user.trim(), port = port.toIntOrNull() ?: 0, keyId = keyId.takeIf { byKey })
     val valid = ready.host.isNotEmpty() && ready.user.isNotEmpty() && ready.port in 1..65535 && (!byKey || ready.keyId != null)
-    Page(if (original == null || copied) tr("添加服务器", "Add server") else tr("编辑服务器", "Edit server"), actions = {
+    Page(if (original == null || copied) tr("添加服务器", "Add server") else tr("编辑服务器", "Edit server"), hull = artColor(s.id), actions = {
         if (original != null && !copied) SpringIconButton({ edit(s.copy(id = newId(), name = s.title + tr(" 副本", " copy"))); copied = true }) { Icon(Icons.Default.ContentCopy, tr("复制为新服务器", "Duplicate")) }
     }) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Field(tr("名称（可选）", "Name (optional)"), s.name) { edit(s.copy(name = it)) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Field(tr("主机", "Host"), s.host, Modifier.weight(2f), KeyboardType.Uri) { v ->

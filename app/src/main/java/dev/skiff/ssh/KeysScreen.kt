@@ -1,10 +1,10 @@
 package dev.skiff.ssh
 
+import androidx.compose.ui.geometry.Offset
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -18,7 +18,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -97,36 +96,32 @@ fun KeysScreen(data: AppData) {
     var message by remember { mutableStateOf<String?>(null) }
     val import = rememberKeyImporter { }
     val intake = rememberKeyIntake { }
-    Page(tr("SSH 密钥", "SSH keys")) {
-        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val sea = pageSea(SYS)
+    SeaPage(tr("SSH 密钥", "SSH keys"), sea, true, stage = {
+        Stage(sea, true, 240.dp, 62.dp, scene = { w -> island(Offset(size.width - 104.dp.toPx(), w.y), w.t) { chest(data.keys.isNotEmpty()) } }) {
+            Words(sea, tr("只加密保存在这台手机上", "Encrypted, on this phone only"), if (data.keys.isEmpty()) tr("还没有密钥", "No keys yet") else tr("${data.keys.size} 把密钥", if (data.keys.size == 1) "1 key" else "${data.keys.size} keys"))
+        }
+    }) {
+        item {
+            Board(Icons.Default.Add, tr("添加密钥", "Add a key"), tr("支持 OpenSSH、PEM、PKCS#8 和 PuTTY (.ppk)，带口令的也可以", "OpenSSH, PEM, PKCS#8 and PuTTY (.ppk), with or without passphrase")) {
+                FlowRow(Modifier.padding(start = SIDE, end = SIDE, top = 12.dp), Arrangement.spacedBy(8.dp)) {
                     SpringButton(import) { Icon(Icons.Default.FileOpen, null, Modifier.size(18.dp)); Text(tr(" 导入文件", " Import file")) }
                     SpringTonalButton({ dialog = "paste" }) { Text(tr("粘贴", "Paste")) }
                     SpringTonalButton({ dialog = "generate" }) { Text(tr("生成新密钥", "Generate")) }
                 }
-                Text(tr("支持 OpenSSH、PEM、PKCS#8 与 PuTTY (.ppk) 格式，带口令的也可以。私钥只加密保存在本机。", "OpenSSH, PEM, PKCS#8 and PuTTY (.ppk), with or without passphrase. Private keys stay encrypted on this device."),
-                    Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (data.keys.isEmpty()) item {
-                Column(Modifier.fillMaxWidth().padding(vertical = 40.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
-                    Icon(Icons.Default.Key, null, Modifier.size(52.dp).appear(1), tint = MaterialTheme.colorScheme.primary)
-                    Text(tr("还没有密钥", "No keys yet"), textAlign = TextAlign.Center)
-                }
-            }
-            itemsIndexed(data.keys, key = { _, k -> k.id }) { i, k ->
-                val used = data.servers.filter { it.keyId == k.id }
-                Box(Modifier.animateItem(Motion.effects(), Motion.default(), Motion.effects()).appear(i)) {
-                    Section(k.name) {
-                        Text(k.type, style = MaterialTheme.typography.labelLarge)
-                        Text(k.fingerprint, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(if (used.isEmpty()) tr("尚未使用", "Not in use") else tr("用于：", "Used by: ") + used.joinToString("、") { it.title }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            SpringTonalButton({ installing = k }, enabled = data.servers.isNotEmpty()) { Text(tr("安装到服务器", "Install on server")) }
-                            Spacer(Modifier.weight(1f))
-                            SpringIconButton({ ctx.copy(k.publicKey) }) { Icon(Icons.Default.ContentCopy, tr("复制公钥", "Copy public key")) }
-                            DeleteButton({ deleting = k })
-                        }
+        }
+        itemsIndexed(data.keys, key = { _, k -> k.id }) { i, k ->
+            val used = data.servers.filter { it.keyId == k.id }
+            Board(Icons.Default.Key, k.name, k.type, modifier = Modifier.animateItem(Motion.effects(), Motion.default(), Motion.effects()).appear(i), badge = CARGO[i % CARGO.size]) {
+                Column(Modifier.padding(start = SIDE, end = SIDE, top = 10.dp), Arrangement.spacedBy(8.dp)) {
+                    Text(k.fingerprint, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(if (used.isEmpty()) tr("尚未使用", "Not in use") else tr("用于：", "Used by: ") + used.joinToString("、") { it.title }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SpringTonalButton({ installing = k }, enabled = data.servers.isNotEmpty()) { Text(tr("安装到服务器", "Install on server")) }
+                        Spacer(Modifier.weight(1f))
+                        SpringIconButton({ ctx.copy(k.publicKey) }) { Icon(Icons.Default.ContentCopy, tr("复制公钥", "Copy public key")) }
+                        DeleteButton({ deleting = k })
                     }
                 }
             }

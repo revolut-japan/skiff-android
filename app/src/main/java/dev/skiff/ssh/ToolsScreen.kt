@@ -1,14 +1,11 @@
 package dev.skiff.ssh
 
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -24,7 +21,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
@@ -38,7 +34,9 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
-class ToolDef(val key: String, val title: String, val icon: ImageVector)
+class ToolDef(val key: String, val title: String, val icon: ImageVector) { val color get() = CARGO[TOOL_KEYS.indexOf(key).coerceAtLeast(0) % CARGO.size] }
+
+private val TOOL_KEYS = listOf("dns", "whois", "tls", "ip", "subnet", "cron", "regex", "base", "time", "perm", "linux", "c")
 
 fun tools() = listOf(
     ToolDef("dns", tr("DNS 查询", "DNS lookup"), Icons.Default.Dns),
@@ -55,31 +53,30 @@ fun tools() = listOf(
     ToolDef("c", tr("C 标准库", "C standard library"), Icons.Default.Code),
 )
 
-private val TOOL_SHAPES = listOf(Arch, Clover, Disc, Peak)
-
-@Composable
-fun ToolArt(t: ToolDef, size: Dp, pressed: Boolean) {
-    val i = tools().indexOfFirst { it.key == t.key }
-    ShapeArt(TOOL_SHAPES[i % 4], artColor(t.key), size, pressed = pressed) { IconCover(t.icon, artColor(t.key)) }
-}
-
 @Composable
 fun ToolsScreen() {
-    LazyVerticalGrid(
-        GridCells.Adaptive(96.dp), Modifier.fillMaxSize().melt(topInset() + 2.dp), contentPadding = PaddingValues(18.dp, topInset() + 8.dp, 18.dp, barSpace()),
-        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)
-    ) {
-        item(span = { GridItemSpan(maxLineSpan) }) { BigTitle(tr("工具", "Tools")) }
-        itemsIndexed(tools(), key = { _, t -> t.key }) { i, t ->
-            ArtTile(t.title, null, Modifier.appear(i), onClick = { Nav.push(Screen.Tool(t.key)) }) { size, p -> ToolArt(t, size, p) }
+    val sea = pageSea(NET)
+    val all = tools()
+    @Composable
+    fun shelf(icon: ImageVector, title: String, note: String, from: Int, to: Int, c: Color) = Board(icon, title, note, badge = c) {
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 10.dp)) {
+            val n = (maxWidth / 104.dp).toInt().coerceIn(2, 7)
+            Column { all.subList(from, to).chunked(n).forEach { row -> Row { row.forEach { Buoy(it, Modifier.weight(1f)) }; repeat(n - row.size) { Spacer(Modifier.weight(1f)) } } } }
         }
+    }
+    SeaPage(tr("工具", "Tools"), sea, false, stage = {
+        Stage(sea, true, 240.dp, 62.dp, scene = { w -> island(Offset(size.width - 104.dp.toPx(), w.y), w.t) { toolbox() } }) { Words(sea, tr("查询、计算、速查", "Look up, work out, find"), tr("${all.size} 件工具", "${all.size} tools")) }
+    }) {
+        item { shelf(Icons.Default.TravelExplore, tr("网络查询", "Network"), tr("域名、证书和地址", "Names, certificates and addresses"), 0, 5, Color(0xFF2F80ED)) }
+        item { shelf(Icons.Default.Calculate, tr("计算与转换", "Work out"), tr("在手机上完成，不联网", "Done on the phone, offline"), 5, 10, Color(0xFFF2A541)) }
+        item { shelf(Icons.AutoMirrored.Filled.MenuBook, tr("速查手册", "Reference"), tr("可搜索，点按复制示例", "Searchable, tap to copy an example"), 10, 12, Color(0xFFE4572E)) }
     }
 }
 
 @Composable
-fun ToolScreen(key: String) = Page(tools().find { it.key == key }?.title.orEmpty()) {
+fun ToolScreen(key: String) = Page(tools().find { it.key == key }?.title.orEmpty(), pageSea(NET), tools().find { it.key == key }?.color ?: CARGO[0]) {
     if (key == "linux" || key == "c") { Reference(if (key == "c") C_FUNCTIONS else LINUX_COMMANDS); return@Page }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp), Arrangement.spacedBy(12.dp)) {
         when (key) {
             "dns" -> Query(tr("域名", "Domain"), tr("通过 Cloudflare DNS-over-HTTPS 查询", "Resolved through Cloudflare DNS-over-HTTPS")) { Net.dns(it) }
             "whois" -> Query(tr("域名或 IP", "Domain or IP"), null) { Net.whois(it) }
