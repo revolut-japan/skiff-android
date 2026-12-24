@@ -10,6 +10,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,6 +23,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.LinkAnnotation
@@ -46,7 +49,7 @@ fun Context.copy(t: String) {
 }
 
 @Composable
-fun TerminalScreen(data: AppData) {
+fun TerminalScreen(data: AppData, states: Map<String, ServerState>) {
     val cur = Sessions.current
     val ctx = LocalContext.current
     var pick by remember { mutableStateOf(false) }
@@ -55,13 +58,16 @@ fun TerminalScreen(data: AppData) {
     var view by remember { mutableStateOf<TerminalView?>(null) }
     val cs = MaterialTheme.colorScheme
     val dark = isDark(data.settings)
-    val colors = remember(cs, dark) { TermColors(cs.onSurface.toArgb(), cs.surfaceContainerLow.toArgb(), cs.primary.toArgb(), cs.primaryContainer.toArgb(), cs.primary.toArgb(), dark) }
+    val term = if (cs.surface == Color.Black) Color.Black else lerp(cs.surface, cs.primaryContainer, .14f)
+    val colors = remember(cs, dark) { TermColors(cs.onSurface.toArgb(), term.toArgb(), cs.primary.toArgb(), cs.primaryContainer.toArgb(), cs.primary.toArgb(), dark) }
 
-    Column(Modifier.fillMaxSize().imePadding()) {
-        Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(cur?.server?.title ?: tr("终端", "Terminal"), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    if (cur == null) { SessionPicker(data, states); return }
+    Column(Modifier.fillMaxSize().windowInsetsPadding(screenInsets.only(WindowInsetsSides.Top)).windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars).only(WindowInsetsSides.Bottom))) {
+        Row(Modifier.height(60.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            BackButton { Nav.tab = 0 }
+            Text(cur.server.title, Modifier.weight(1f).padding(horizontal = 8.dp), color = accents().plum, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (sel != null) SpringIconButton({ ctx.copy(sel!!); view?.clearSelection() }) { Icon(Icons.Default.ContentCopy, tr("复制", "Copy")) }
-            if (cur != null) {
+            run {
                 SpringIconButton({
                     ctx.getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.let { cur.paste(it.toString()) }
                 }) { Icon(Icons.Default.ContentPaste, tr("粘贴", "Paste")) }
@@ -79,22 +85,11 @@ fun TerminalScreen(data: AppData) {
         if (Sessions.list.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp)) {
             Sessions.list.forEachIndexed { i, s -> SpringChip(s === cur, { Sessions.current = s }, { Text("${i + 1} ${s.server.title}") }) }
         }
-        if (cur == null) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(8.dp)) {
-                Text(tr("选择服务器打开终端", "Pick a server to open a terminal"), color = cs.onSurfaceVariant)
-                data.servers.forEach { s ->
-                    ListItem({ Text(s.title) }, Modifier.clip(RoundedCornerShape(20.dp)), supportingContent = { Text("${s.user}@${s.host}") },
-                        leadingContent = { Icon(Icons.Default.Terminal, null) }, trailingContent = { SpringTonalButton({ Sessions.open(s) }, burst = true) { Text(tr("连接", "Connect")) } },
-                        colors = ListItemDefaults.colors(cs.surfaceContainerLow))
-                }
-            }
-            return@Column
-        }
         if (cur.status == Status.CONNECTING) WavyLine()
         cur.error?.let { Text(it, Modifier.padding(horizontal = 16.dp), color = cs.error, style = MaterialTheme.typography.bodySmall) }
         AndroidView(
             { TerminalView(it).also { v -> view = v } },
-            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(16.dp)),
+            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(22.dp)),
             update = { v ->
                 v.onHit = { hit = it }
                 v.onSelected = { sel = it }
@@ -105,6 +100,28 @@ fun TerminalScreen(data: AppData) {
         KeyBar(cur)
     }
     hit?.let { LensSheet(it) { hit = null } }
+}
+
+@Composable
+private fun SessionPicker(data: AppData, states: Map<String, ServerState>) = LazyColumn(
+    Modifier.fillMaxSize().melt(topInset() + 2.dp), contentPadding = PaddingValues(18.dp, topInset() + 8.dp, 18.dp, barSpace()), verticalArrangement = Arrangement.spacedBy(10.dp)
+) {
+    item {
+        BigTitle(tr("终端", "Terminal"))
+        Text(if (data.servers.isEmpty()) tr("请先添加服务器", "Add a server first") else tr("选择服务器打开终端", "Pick a server to open a terminal"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall)
+    }
+    itemsIndexed(data.servers, key = { _, s -> s.id }) { i, s ->
+        SpringCard({ Nav.terminal(s) }, Modifier.fillMaxWidth().appear(i), 24.dp) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                ShapeArt(artShape(s.id), artColor(s.id), 60.dp) { Cover(s, states[s.id] ?: ServerState(), Modifier.fillMaxSize()) }
+                Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                    Text(s.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${s.user}@${s.host}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                SpringTonalButton({ Nav.terminal(s) }, burst = true) { Text(tr("连接", "Connect")) }
+            }
+        }
+    }
 }
 
 @Composable

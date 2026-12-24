@@ -38,6 +38,7 @@ class EndToEndTest {
         val end = System.currentTimeMillis() + ms
         while (!f()) { if (System.currentTimeMillis() > end) { snap("timeout"); throw AssertionError("timed out: $what") }; Thread.sleep(300) }
     }
+    private fun swipeUp() { ui.swipe(ui.displayWidth * 3 / 4, ui.displayHeight * 7 / 10, ui.displayWidth * 3 / 4, ui.displayHeight * 3 / 10, 20); Thread.sleep(700) }
     private fun screen() = Sessions.current!!.term.let { t -> synchronized(t) { (0 until t.totalLines).joinToString("\n") { t.line(it)!!.text() } } }
 
     @Test fun everything() {
@@ -57,9 +58,9 @@ class EndToEndTest {
         val m = Monitor.states.value["a"]!!.metrics!!
         assertTrue(m.memTotalKb > 0 && m.disk > 0 && m.procs.isNotEmpty() && m.nics.isNotEmpty())
 
-        tap { text("测试服务器") }; text("运行时间"); snap("detail")
-        ui.swipe(ui.displayWidth / 2, ui.displayHeight * 3 / 4, ui.displayWidth / 2, ui.displayHeight / 5, 20); snap("detail-charts")
-        ui.pressBack()
+        tap { text("测试服务器") }; desc("切换视图"); snap("detail")
+        swipeUp(); text("运行时间"); snap("detail-list"); swipeUp(); snap("detail-more")
+        ui.pressBack(); text("我的服务器"); tap { text("测试服务器") }
 
         tap { desc("Docker") }; text("skiff-web"); snap("docker")
         tap { text("日志") }; text("hello-log"); snap("logs")
@@ -90,7 +91,14 @@ class EndToEndTest {
         // threshold alert
         Store.update { d -> d.copy(servers = d.servers.map { if (it.id == "a") it.copy(alert = AlertCfg(true, 99, 1, 99)) else it }) }
         until("alert") { ctx.getSystemService(NotificationManager::class.java).activeNotifications.any { it.tag == "a:mem" } }
-        desc("Docker"); tap { text("告警") }; text("告警设置"); snap("alert"); ui.pressBack()
+        tap { text("测试服务器") }; tap { desc("更多操作") }; tap { text("告警设置") }; text("启用告警"); snap("alert"); ui.pressBack()
+        // a paused server keeps its connection but stops refreshing
+        tap { desc("实时监控") }; text("正在监控"); snap("live")
+        tap { text("暂停") }; text("继续"); Thread.sleep(5000)
+        val held = Monitor.states.value["a"]!!.history.size; Thread.sleep(6000)
+        assertEquals(held, Monitor.states.value["a"]!!.history.size)
+        snap("live-paused"); tap { text("继续") }; until("resumed") { Monitor.states.value["a"]!!.history.size > held }
+        ui.pressBack(); ui.pressBack(); text("我的服务器")
 
         // a different host key must be refused
         val real = Store.now.hostKeys.getValue(a.hostAlias)
@@ -257,9 +265,20 @@ class EndToEndTest {
         until("online") { Monitor.states.value["a"]?.info != null && Monitor.states.value["b"]?.info != null }
         Thread.sleep(6000); snap("home")
         fun press(o: androidx.test.uiautomator.UiObject2, ms: Int = 350) { val c = o.visibleCenter; ui.swipe(c.x, c.y, c.x, c.y, ms / 5); Thread.sleep(500) }
-        press(text("生产")); press(text("全部"))
-        for (t in listOf("终端", "工具", "设置", "仪表盘")) { press(desc(t), 200); Thread.sleep(300); if (t != "仪表盘") snap("tab-$t") }
-        press(desc("删除"), 450); Thread.sleep(700); snap("delete"); tap { text("取消") }; Thread.sleep(400)
+        ui.swipe(ui.displayWidth / 4, ui.displayHeight * 7 / 10, ui.displayWidth / 4, ui.displayHeight / 4, 25); Thread.sleep(500); snap("home-scrolled")
+        ui.swipe(ui.displayWidth / 4, ui.displayHeight * 4 / 10, ui.displayWidth / 4, ui.displayHeight * 6 / 10, 25); Thread.sleep(500); snap("home-back")
+        repeat(3) { ui.swipe(ui.displayWidth / 4, ui.displayHeight * 3 / 10, ui.displayWidth / 4, ui.displayHeight * 8 / 10, 15) }
+        for (t in listOf("终端", "工具", "首页")) { press(desc(t), 200); Thread.sleep(300); if (t != "首页") snap("tab-$t") }
+        press(desc("设置"), 200); text("主题配色"); snap("tab-设置"); press(desc("首页"), 200)
+        tap { text("东京 · 主站") }; desc("切换视图"); Thread.sleep(600); snap("cover")
+        swipeUp(); text("运行时间"); snap("list")
+        tap { desc("切换视图") }; Thread.sleep(900)
+        press(desc("实时监控"), 200); text("正在监控"); Thread.sleep(700)
+        desc("CPU 告警线").visibleBounds.let { r -> ui.swipe(r.centerX(), r.bottom - 30, r.centerX(), r.top + 20, 45) }
+        until("threshold") { Store.now.servers.first { it.id == "a" }.alert.let { it.enabled && it.cpu >= 90 } }
+        snap("live"); press(text("暂停")); Thread.sleep(500); press(text("继续")); press(desc("下一台"), 200); Thread.sleep(600); snap("live-next")
+        ui.pressBack(); Thread.sleep(700)
+        tap { desc("更多操作") }; Thread.sleep(400); snap("menu"); tap { text("删除") }; Thread.sleep(700); snap("delete"); tap { text("取消") }; Thread.sleep(400)
         press(desc("打开终端"), 200)
         until("shell") { Sessions.current?.status == Status.ONLINE }
         Thread.sleep(800); for (t in listOf("Esc", "Ctrl", "Ctrl", "Alt", "Alt")) press(text(t), 250)

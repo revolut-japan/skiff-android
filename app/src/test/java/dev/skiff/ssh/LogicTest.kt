@@ -185,4 +185,14 @@ class LogicTest {
         assertEquals("u@h.io:2022", f("ssh://u@h.io:2022/")); assertEquals("u@1.1.1.1:222", f("u@1.1.1.1:222")); assertEquals("u@2001:db8::1:22", f("u@2001:db8::1"))
         assertNull(f("example.com")); assertNull(f("ssh -p 22"))
     }
+
+    @Test fun upgradeAndNavigation() {
+        val old = AppData(version = 1, settings = Settings(palette = "dynamic"))
+        assertEquals(SEEDS[0], Store.upgrade(old).settings.palette)
+        assertEquals("FF123456", Store.upgrade(old.copy(settings = Settings(palette = "FF123456"))).settings.palette)
+        // a later choice of the wallpaper colours is respected
+        assertEquals("dynamic", Store.upgrade(old.copy(version = 2)).settings.palette)
+        val d = AppData(servers = listOf(Server(id = "1"), Server(id = "2"), Server(id = "3")))
+        assertEquals("1", Nav.step(d, "3", 1)); assertEquals("3", Nav.step(d, "1", -1)); assertNull(Nav.step(d, "x", 1))
+    }
 }

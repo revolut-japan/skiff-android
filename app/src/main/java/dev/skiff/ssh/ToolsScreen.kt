@@ -3,6 +3,7 @@ package dev.skiff.ssh
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
@@ -16,12 +17,14 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
@@ -35,9 +38,9 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
-private class ToolDef(val key: String, val title: String, val icon: ImageVector)
+class ToolDef(val key: String, val title: String, val icon: ImageVector)
 
-private fun tools() = listOf(
+fun tools() = listOf(
     ToolDef("dns", tr("DNS 查询", "DNS lookup"), Icons.Default.Dns),
     ToolDef("whois", "WHOIS", Icons.Default.Badge),
     ToolDef("tls", tr("TLS 证书", "TLS certificate"), Icons.Default.Lock),
@@ -52,16 +55,23 @@ private fun tools() = listOf(
     ToolDef("c", tr("C 标准库", "C standard library"), Icons.Default.Code),
 )
 
+private val TOOL_SHAPES = listOf(Arch, Clover, Disc, Peak)
+
+@Composable
+fun ToolArt(t: ToolDef, size: Dp, pressed: Boolean) {
+    val i = tools().indexOfFirst { it.key == t.key }
+    ShapeArt(TOOL_SHAPES[i % 4], artColor(t.key), size, pressed = pressed) { IconCover(t.icon, artColor(t.key)) }
+}
+
 @Composable
 fun ToolsScreen() {
-    LazyVerticalGrid(GridCells.Adaptive(150.dp), contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyVerticalGrid(
+        GridCells.Adaptive(96.dp), Modifier.fillMaxSize().melt(topInset() + 2.dp), contentPadding = PaddingValues(18.dp, topInset() + 8.dp, 18.dp, barSpace()),
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) { BigTitle(tr("工具", "Tools")) }
         itemsIndexed(tools(), key = { _, t -> t.key }) { i, t ->
-            SpringCard({ Nav.push(Screen.Tool(t.key)) }, Modifier.appear(i), 24.dp) {
-                Column(Modifier.padding(18.dp).fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
-                    Icon(t.icon, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
-                    Text(t.title, style = MaterialTheme.typography.titleMedium)
-                }
-            }
+            ArtTile(t.title, null, Modifier.appear(i), onClick = { Nav.push(Screen.Tool(t.key)) }) { size, p -> ToolArt(t, size, p) }
         }
     }
 }
@@ -148,7 +158,7 @@ private fun RegexTool() {
     var hits by remember { mutableStateOf<List<IntRange>>(emptyList()) }
     var err by remember { mutableStateOf<String?>(null) }
     Field(tr("正则表达式", "Pattern"), r, type = KeyboardType.Uri) { r = it }
-    OutlinedTextField(t, { t = it }, Modifier.fillMaxWidth(), label = { Text(tr("测试文本", "Text")) }, minLines = 4)
+    OutlinedTextField(t, { t = it }, Modifier.fillMaxWidth(), shape = FieldShape, label = { Text(tr("测试文本", "Text")) }, minLines = 4)
     Toggle(tr("忽略大小写", "Ignore case"), null, ci) { ci = it }
     LaunchedEffect(r, t, ci) {
         // A hostile pattern can backtrack for ages; the interruptible text lets the timeout win.
@@ -237,7 +247,7 @@ private fun Reference(all: List<Entry>) {
             items(shown, key = { it.name }) { e ->
                 ListItem({ Text(e.name, fontFamily = FontFamily.Monospace) },
                     supportingContent = { Column { Text(tr(e.zh, e.en)); Text(e.example, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.primary) } },
-                    trailingContent = { SpringIconButton({ ctx.copy(e.example) }) { Icon(Icons.Default.ContentCopy, tr("复制", "Copy")) } })
+                    trailingContent = { SpringIconButton({ ctx.copy(e.example) }) { Icon(Icons.Default.ContentCopy, tr("复制", "Copy")) } }, colors = ListItemDefaults.colors(Color.Transparent))
             }
         }
     }

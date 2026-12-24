@@ -36,7 +36,7 @@ object Store {
         file = File(ctx.filesDir, "data.bin")
         if (file.exists()) {
             try {
-                flow.value = Keys.migrate(json.decodeFromString(String(decrypt(masterKey(), file.readBytes()))))
+                flow.value = upgrade(json.decodeFromString(String(decrypt(masterKey(), file.readBytes()))))
             } catch (e: Exception) {
                 // Keep the unreadable file instead of overwriting it with empty data.
                 Log.e("Skiff", "cannot read data", e)
@@ -44,6 +44,14 @@ object Store {
             }
         }
         applyLang()
+    }
+
+    /** Brings data written by older versions up to date. */
+    fun upgrade(d: AppData): AppData {
+        val k = Keys.migrate(d)
+        if (k.version >= 2) return k
+        // 1.2 introduced the house colours; whoever prefers the wallpaper can choose it again
+        return k.copy(version = 2, settings = if (k.settings.palette == "dynamic") k.settings.copy(palette = SEEDS[0]) else k.settings)
     }
 
     @Synchronized

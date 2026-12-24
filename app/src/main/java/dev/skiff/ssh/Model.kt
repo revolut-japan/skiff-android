@@ -66,11 +66,16 @@ data class Tunnel(
 
 val ALL_BADGES = listOf("region", "os", "arch", "kernel", "org", "unlock", "docker", "conns", "updates", "uptime", "latency")
 
+/** Seed colours; the first one is the house style. */
+val SEEDS = listOf("FF9C4032", "FF0B6E8F", "FF3F6837", "FF8C4F12", "FF7B4397", "FFB3315F", "FF3F51B5")
+
+val HOME_SECTIONS = listOf("active", "servers", "heat", "tools", "cards", "procs", "sessions", "groups")
+
 @Serializable
 data class Settings(
     val theme: String = "system",
     /** "dynamic" (Material You) or an ARGB seed as hex. */
-    val palette: String = "dynamic",
+    val palette: String = SEEDS[0],
     val amoled: Boolean = false,
     val privacy: Boolean = false,
     val background: Boolean = false,
@@ -80,11 +85,13 @@ data class Settings(
     val badges: Set<String> = ALL_BADGES.toSet(),
     /** Ask third-party sites from the server about its exit IP. Off until the user opts in. */
     val probes: Boolean = false,
+    /** Home sections in display order; anything missing is hidden. */
+    val home: List<String> = HOME_SECTIONS,
 )
 
 @Serializable
 data class AppData(
-    val version: Int = 1,
+    val version: Int = 2,
     val servers: List<Server> = emptyList(),
     val tunnels: List<Tunnel> = emptyList(),
     val keys: List<SshKey> = emptyList(),

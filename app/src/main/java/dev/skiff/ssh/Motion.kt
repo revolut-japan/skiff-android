@@ -13,7 +13,6 @@ import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -75,11 +74,11 @@ fun held(src: InteractionSource, hold: Long = 120): Boolean {
     return on
 }
 
-private class Springy(val shape: Shape, val modifier: Modifier)
+class Springy(val shape: Shape, val modifier: Modifier)
 
 /** The common press reaction: corners tighten while the body squashes, then both spring back. */
 @Composable
-private fun springy(src: InteractionSource, enabled: Boolean, rest: Dp = 20.dp, tight: Dp = 9.dp, sx: Float = 1.05f, sy: Float = .9f): Springy {
+fun springy(src: InteractionSource, enabled: Boolean, rest: Dp = 20.dp, tight: Dp = 9.dp, sx: Float = 1.05f, sy: Float = .9f): Springy {
     val p = held(src) && enabled
     val corner by animateDpAsState(if (p) tight else rest, Motion.fast(), label = "corner")
     val x by animateFloatAsState(if (p) sx else 1f, Motion.fast(), label = "x")
@@ -120,11 +119,11 @@ fun BurstHost() {
     }
 }
 
-private class Spot { var at = Offset.Unspecified }
-private fun Modifier.track(s: Spot) = onGloballyPositioned { s.at = it.boundsInRoot().center }
+class Spot { var at = Offset.Unspecified }
+fun Modifier.track(s: Spot) = onGloballyPositioned { s.at = it.boundsInRoot().center }
 
 @Composable
-private fun rememberTap(burst: Boolean, spot: Spot, color: Color, f: () -> Unit): () -> Unit {
+fun rememberTap(burst: Boolean, spot: Spot, color: Color, f: () -> Unit): () -> Unit {
     val view = LocalView.current
     return {
         view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
@@ -272,7 +271,7 @@ fun SpringSwitch(on: Boolean, set: (Boolean) -> Unit, enabled: Boolean = true, b
 fun SpringCard(onClick: () -> Unit, modifier: Modifier = Modifier, rest: Dp = 28.dp, content: @Composable ColumnScope.() -> Unit) {
     val src = remember { MutableInteractionSource() }
     val s = springy(src, true, rest, rest / 2, .97f, .97f)
-    Card(onClick, modifier.then(s.modifier), shape = s.shape, colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLow), interactionSource = src, content = content)
+    Card(onClick, modifier.then(s.modifier), shape = s.shape, colors = CardDefaults.cardColors(cardTint()), interactionSource = src, content = content)
 }
 
 /** Clickable for list rows: a slight squeeze with rounded corners instead of a flat flash. */
@@ -325,63 +324,6 @@ fun KeyRow(keys: List<Triple<String, Boolean, () -> Unit>>, modifier: Modifier =
 }
 
 // ---- navigation ----
-@Composable
-private fun NavItem(on: Boolean, icon: ImageVector, label: String, modifier: Modifier, vertical: Boolean, src: MutableInteractionSource, onClick: () -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    val p = held(src)
-    val view = LocalView.current
-    val corner by animateDpAsState(if (p) 14.dp else 28.dp, Motion.fast(), label = "corner")
-    val bg by animateColorAsState(if (on) cs.primaryContainer else cs.primaryContainer.copy(alpha = 0f), Motion.effects(), label = "bg")
-    val fg by animateColorAsState(if (on) cs.onPrimaryContainer else cs.onSurfaceVariant, Motion.effects(), label = "fg")
-    val pop = remember { Animatable(1f) }
-    LaunchedEffect(on) { if (on) { pop.snapTo(.6f); pop.animateTo(1f, Motion.fast()) } }
-    Box(
-        modifier.clip(RoundedCornerShape(corner.coerceAtLeast(0.dp))).background(bg)
-            .selectable(on, src, ripple(), role = Role.Tab) { if (!on) view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); onClick() }
-            .semantics { contentDescription = label },
-        Alignment.Center
-    ) {
-        val ic = @Composable { Icon(icon, null, Modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value }, tint = fg) }
-        val tx = @Composable { m: Modifier -> Text(label, m, color = fg, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false) }
-        if (vertical) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            ic()
-            AnimatedVisibility(on, enter = expandVertically(Motion.default()) + fadeIn(Motion.effects()), exit = shrinkVertically(Motion.default()) + fadeOut(Motion.effects())) { tx(Modifier.padding(top = 2.dp)) }
-        } else Row(verticalAlignment = Alignment.CenterVertically) {
-            ic()
-            AnimatedVisibility(on, enter = expandHorizontally(Motion.default()) + fadeIn(Motion.effects()), exit = shrinkHorizontally(Motion.default()) + fadeOut(Motion.effects())) { tx(Modifier.padding(start = 8.dp)) }
-        }
-    }
-}
-
-/** Floating pill bar: the selected tab stretches to show its name and pushes the others aside. */
-@Composable
-fun PillBar(tabs: List<Pair<String, ImageVector>>, selected: Int, onSelect: (Int) -> Unit) {
-    Surface(Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(), CircleShape, MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Row(Modifier.padding(6.dp).height(52.dp).selectableGroup(), Arrangement.spacedBy(4.dp)) {
-            tabs.forEachIndexed { i, (t, ic) ->
-                val src = remember { MutableInteractionSource() }
-                val w by animateFloatAsState((if (i == selected) 2.2f else 1f) + if (held(src)) .3f else 0f, Motion.fast(), label = "w")
-                NavItem(i == selected, ic, t, Modifier.weight(w.coerceAtLeast(.2f)).fillMaxHeight(), false, src) { onSelect(i) }
-            }
-        }
-    }
-}
-
-@Composable
-fun PillRail(tabs: List<Pair<String, ImageVector>>, selected: Int, onSelect: (Int) -> Unit) {
-    Box(Modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)).padding(start = 12.dp), Alignment.Center) {
-        Surface(shape = RoundedCornerShape(36.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-            Column(Modifier.padding(6.dp).width(64.dp).selectableGroup(), Arrangement.spacedBy(6.dp)) {
-                tabs.forEachIndexed { i, (t, ic) ->
-                    val src = remember { MutableInteractionSource() }
-                    val h by animateDpAsState((if (i == selected) 84.dp else 54.dp) + if (held(src)) 10.dp else 0.dp, Motion.fast(), label = "h")
-                    NavItem(i == selected, ic, t, Modifier.fillMaxWidth().height(h.coerceAtLeast(30.dp)), true, src) { onSelect(i) }
-                }
-            }
-        }
-    }
-}
-
 /** Direction-aware page change: the new page springs in from the side it belongs to. */
 fun slideBy(forward: Boolean): ContentTransform {
     val d = if (forward) 1 else -1
@@ -441,6 +383,65 @@ fun WavyLine(modifier: Modifier = Modifier) {
             x += 3f
         }
         drawPath(p, c, style = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}
+
+/** Level as a wave that travels while [active] and settles into a straight line when it is not. */
+@Composable
+fun WaveLevel(fraction: Float, active: Boolean, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme.primary
+    val track = c.copy(alpha = .16f)
+    val f by animateFloatAsState(fraction.coerceIn(0f, 1f), Motion.slow(), label = "level")
+    val amp by animateFloatAsState(if (active) 1f else 0f, Motion.slow(), label = "amp")
+    val phase by rememberInfiniteTransition(label = "wave").animateFloat(0f, 1f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "phase")
+    Canvas(modifier.height(16.dp)) {
+        val w = 3.dp.toPx()
+        val y = size.height / 2
+        val end = w + (size.width - 2 * w) * f.coerceIn(0f, 1f)
+        drawLine(track, Offset(end, y), Offset(size.width - w, y), w, StrokeCap.Round)
+        val len = 20.dp.toPx()
+        val p = Path()
+        var x = w
+        p.moveTo(x, y)
+        while (x < end) {
+            x = minOf(x + 3, end)
+            val e = (minOf(x - w, end - x) / len).coerceIn(0f, 1f)
+            p.lineTo(x, y + 3.2f.dp.toPx() * amp * e * sin(2 * PI * (x / len - (if (active) phase else 0f))).toFloat())
+        }
+        drawPath(p, c, style = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}
+
+/** Joined pills with tight inner corners; the pressed one widens and pushes the others. */
+@Composable
+fun PillGroup(items: List<Triple<ImageVector, String, () -> Unit>>, color: Color, modifier: Modifier = Modifier) {
+    val srcs = remember(items.size) { List(items.size) { MutableInteractionSource() } }
+    val view = LocalView.current
+    Row(modifier.height(44.dp), Arrangement.spacedBy(3.dp)) {
+        items.forEachIndexed { i, (icon, label, f) ->
+            val p = held(srcs[i])
+            val pad by animateDpAsState(if (p) 24.dp else 16.dp, Motion.fast(), label = "pad")
+            val inner by animateDpAsState(if (p) 22.dp else 10.dp, Motion.fast(), label = "inner")
+            val n = inner.coerceAtLeast(0.dp)
+            val shape = RoundedCornerShape(if (i == 0) 22.dp else n, if (i == items.lastIndex) 22.dp else n, if (i == items.lastIndex) 22.dp else n, if (i == 0) 22.dp else n)
+            Surface({ view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); f() }, Modifier.fillMaxHeight(), shape = shape, color = color, contentColor = color.ink(), interactionSource = srcs[i]) {
+                Row(Modifier.padding(horizontal = pad.coerceAtLeast(6.dp)), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(icon, null, Modifier.size(17.dp))
+                    Text(label, Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+                }
+            }
+        }
+    }
+}
+
+/** Plain words as tabs; the chosen one simply gets heavier. */
+@Composable
+fun WordTabs(words: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) = Row(modifier.selectableGroup(), Arrangement.spacedBy(4.dp)) {
+    words.forEachIndexed { i, t ->
+        val c by animateColorAsState(MaterialTheme.colorScheme.onSurface.copy(alpha = if (i == selected) 1f else .5f), Motion.effects(), label = "c")
+        val src = remember { MutableInteractionSource() }
+        val s = springy(src, true, 12.dp, 6.dp, 1.08f, .9f)
+        Text(t, s.modifier.clip(s.shape).selectable(i == selected, src, ripple(), role = Role.Tab) { onSelect(i) }.padding(horizontal = 6.dp, vertical = 8.dp), color = c, style = MaterialTheme.typography.titleSmall)
     }
 }
 
