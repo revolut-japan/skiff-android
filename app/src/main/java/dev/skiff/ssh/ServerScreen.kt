@@ -87,7 +87,7 @@ fun ServerScreen(data: AppData, states: Map<String, ServerState>, page: Screen.D
     val sand by animateColorAsState(seas[pager.targetPage].sand, Motion.effects(), label = "sand")
     val hull = artColor(s.id)
     // on wide screens the floating bar stays, so the page ends above it
-    val end = if (wide) bottomInset() + 76.dp * LocalBar.current.value.coerceIn(0f, 1f) else 0.dp
+    val end = if (wide) bottomInset() + DOCK * LocalBar.current.value.coerceIn(0f, 1f) else 0.dp
     val shape = if (wide) RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp) else RoundedCornerShape(0.dp)
     BoxWithConstraints(Modifier.fillMaxSize().clip(shape).background(sand)) {
         // beside the floating bar, and on a phone on its side, there is no room for a second bar

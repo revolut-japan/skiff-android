@@ -39,8 +39,8 @@ Connects straight to your **Linux servers**, needs **nothing installed** on them
 | 多级跳板机，本地与远程 SSH 隧道 | Chained bastions, local and remote SSH tunnels |
 | Lens：识别终端和日志里的 IP、域名、网址、权限串，点按后才查询 | Lens: spots IPs, domains, URLs and permissions; looks things up only when tapped |
 | 工具：DNS、WHOIS、TLS、IP、子网、Cron、正则、进制、时间戳、权限、命令速查 | Tools: DNS, WHOIS, TLS, IP, subnet, cron, regex, bases, timestamps, permissions, references |
-| 7 种配色或 Material You 壁纸取色，浅色 / 深色 / 纯黑 | 7 palettes or Material You colours, light / dark / pure black |
-| 每台服务器有实时封面，首页版块可排序和隐藏 | A live cover for every server; home sections can be reordered and hidden |
+| 8 种配色或 Material You 壁纸取色，浅色 / 深色 / 纯黑 | 8 palettes or Material You colours, light / dark / pure black |
+| 每台服务器是海上的一条小船，浪高就是 CPU；首页版块可排序和隐藏 | Every server is a skiff at sea, riding as high as its load; home sections can be reordered and hidden |
 | 弹簧动效；折叠屏和平板为可拖动的双栏 | Spring-based motion; draggable two-pane layout on foldables and tablets |
 | 简体中文与英文 | Simplified Chinese and English |
 | 加密备份与恢复，可存到 Google Drive | Encrypted backup and restore, including to Google Drive |
@@ -103,7 +103,8 @@ app/src/main/java/dev/skiff/ssh
   Monitor.kt  Metrics.kt       # 采集、解析、告警、后台服务 polling, parsing, alerts
   Term.kt  TerminalView.kt     # 终端仿真与绘制 terminal emulator and view
   Store.kt  Model.kt           # 加密存储与数据结构 encrypted storage and models
-  Motion.kt  Chrome.kt  Art.kt # 动效、底栏、封面图形 motion, floating bar, cover art
+  Sea.kt  Scenes.kt  Pages.kt  # 天空与海水、各页场景、页面框架 sky and water, scenes, page frame
+  Motion.kt  Dock.kt  Art.kt   # 动效、潜水艇底栏、配色 motion, the submarine bar, colours
   ServerScreen.kt              # 服务器页 the page of a server
   WaterLevel.kt                # 水位图、告警线、小船 history chart, alert level, the skiff
   *Screen.kt                   # 界面 UI
@@ -131,9 +132,9 @@ docs/                          # 文档 documentation
 
 **No resale**: you may not sell the software, or a product or service whose value derives substantially from it. [LICENSE](LICENSE) governs.
 
-界面参考了播放器 Yoin 的设计语言，代码与图形均为原创，与 Yoin 无关联。字体为 Google Sans Flex 的精简版本，按 [SIL OFL 1.1](licenses/GoogleSansFlex-OFL.txt) 授权。
+界面与图形均为原创，由代码绘制。字体为 Google Sans Flex 的精简版本，按 [SIL OFL 1.1](licenses/GoogleSansFlex-OFL.txt) 授权。
 
-The interface takes cues from the Yoin player; code and artwork are original and the projects are unrelated. The typeface is a subset of Google Sans Flex under the [SIL OFL 1.1](licenses/GoogleSansFlex-OFL.txt).
+The interface and its artwork are original and drawn in code. The typeface is a subset of Google Sans Flex under the [SIL OFL 1.1](licenses/GoogleSansFlex-OFL.txt).
 
 ---
 

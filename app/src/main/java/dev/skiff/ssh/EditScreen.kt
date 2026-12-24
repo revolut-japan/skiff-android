@@ -133,36 +133,10 @@ fun EditScreen(data: AppData, page: Screen.Edit) {
     Page(if (original == null || copied) tr("添加服务器", "Add server") else tr("编辑服务器", "Edit server"), hull = artColor(s.id), actions = {
         if (original != null && !copied) SpringIconButton({ edit(s.copy(id = newId(), name = s.title + tr(" 副本", " copy"))); copied = true }) { Icon(Icons.Default.ContentCopy, tr("复制为新服务器", "Duplicate")) }
     }) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Field(tr("名称（可选）", "Name (optional)"), s.name) { edit(s.copy(name = it)) }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Field(tr("主机", "Host"), s.host, Modifier.weight(2f), KeyboardType.Uri) { v ->
-                    // only a paste can be a whole ssh command; typing must not be rewritten
-                    val p = if (v.length - s.host.length > 3) parseTarget(v, s.copy(port = port.toIntOrNull() ?: 22)) else null
-                    edit(p ?: s.copy(host = v))
-                    if (p != null) port = p.port.toString()
-                }
-                Field(tr("端口", "Port"), port, Modifier.weight(1f), KeyboardType.Number) { port = it }
-            }
-            Text(tr("可直接粘贴 ssh -p 22 root@1.2.3.4，会自动拆分", "Paste \"ssh -p 22 root@1.2.3.4\" and it is split up for you"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Field(tr("用户名", "Username"), s.user, type = KeyboardType.Uri) { edit(s.copy(user = it)) }
-            SegmentedPill(listOf(tr("密码登录", "Password"), tr("密钥登录", "SSH key")), if (byKey) 1 else 0, { byKey = it == 1 })
-            OutlinedTextField(s.password, { edit(s.copy(password = it)) }, Modifier.fillMaxWidth(), shape = FieldShape,
-                label = { Text(if (byKey) tr("密码（备用，可选）", "Password (fallback, optional)") else tr("密码（留空则打开终端时询问）", "Password (blank: ask when opening a terminal)")) }, singleLine = true,
-                visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                trailingIcon = { SpringIconButton({ show = !show }) { MorphIcon(if (show) Icons.Default.VisibilityOff else Icons.Default.Visibility, tr("显示或隐藏", "Show or hide")) } })
-            AnimatedVisibility(byKey, enter = expandVertically(Motion.default()) + fadeIn(Motion.effects()), exit = shrinkVertically(Motion.default()) + fadeOut(Motion.effects())) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (data.keys.isNotEmpty()) Pick(if (keyId == null) tr("请选择密钥", "Choose a key") else tr("使用密钥", "Key"), data.keys.map<SshKey, Pair<String?, String>> { it.id to "${it.name} · ${it.type.removePrefix("ssh-")}" }, keyId) { edit(s.copy(keyId = it)) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SpringTonalButton(import) { Icon(Icons.Default.FileOpen, null, Modifier.size(18.dp)); Text(tr(" 导入密钥文件", " Import key file")) }
-                        SpringTextButton({ Nav.push(Screen.KeyList) }) { Text(tr("管理密钥", "Manage keys")) }
-                    }
-                }
-            }
-            Field(tr("分组（可选）", "Group (optional)"), s.group) { edit(s.copy(group = it.trim())) }
-            Pick(tr("跳板机", "Bastion"), listOf<Pair<String?, String>>(null to tr("直接连接", "Direct")) + data.servers.filter { it.id != s.id }.map { it.id to it.title }, s.bastionId) { edit(s.copy(bastionId = it)) }
-            Field(tr("终端启动命令（可选）", "Terminal startup command (optional)"), s.startup, type = KeyboardType.Uri) { edit(s.copy(startup = it)) }
+        // Test and Save stay in view, and so does what the test has to say
+        val foot = @Composable {
+            if (testing) WavyLine()
+            result?.let { (ok, t) -> Text(t, Modifier.appear(0), color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SpringOutlinedButton({
                     testing = true; result = null
@@ -179,12 +153,52 @@ fun EditScreen(data: AppData, page: Screen.Edit) {
                     Nav.pop()
                 }, Modifier.weight(1f), enabled = valid, burst = true) { Text(tr("保存", "Save")) }
             }
-            if (testing) WavyLine()
-            result?.let { (ok, t) -> Text(t, Modifier.appear(0), color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
-            data.hostKeys[ready.hostAlias]?.let { k ->
-                Section(tr("主机指纹", "Host key")) {
-                    Text(fingerprint(k), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-                    SpringTextButton({ Store.update { it.copy(hostKeys = it.hostKeys - ready.hostAlias) } }) { Text(tr("清除（重装系统后使用）", "Clear (after a reinstall)")) }
+        }
+        BoxWithConstraints {
+            // little is left beside a keyboard in landscape
+            val pinned = maxHeight > 300.dp
+            Column {
+                Column(Modifier.weight(1f, false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Field(tr("名称（可选）", "Name (optional)"), s.name) { edit(s.copy(name = it)) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Field(tr("主机", "Host"), s.host, Modifier.weight(2f), KeyboardType.Uri) { v ->
+                            // only a paste can be a whole ssh command; typing must not be rewritten
+                            val p = if (v.length - s.host.length > 3) parseTarget(v, s.copy(port = port.toIntOrNull() ?: 22)) else null
+                            edit(p ?: s.copy(host = v))
+                            if (p != null) port = p.port.toString()
+                        }
+                        Field(tr("端口", "Port"), port, Modifier.weight(1f), KeyboardType.Number) { port = it }
+                    }
+                    Text(tr("可直接粘贴 ssh -p 22 root@1.2.3.4，会自动拆分", "Paste \"ssh -p 22 root@1.2.3.4\" and it is split up for you"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Field(tr("用户名", "Username"), s.user, type = KeyboardType.Uri) { edit(s.copy(user = it)) }
+                    SegmentedPill(listOf(tr("密码登录", "Password"), tr("密钥登录", "SSH key")), if (byKey) 1 else 0, { byKey = it == 1 })
+                    OutlinedTextField(s.password, { edit(s.copy(password = it)) }, Modifier.fillMaxWidth(), shape = FieldShape,
+                        label = { Text(if (byKey) tr("密码（备用，可选）", "Password (fallback, optional)") else tr("密码（留空则打开终端时询问）", "Password (blank: ask when opening a terminal)")) }, singleLine = true,
+                        visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        trailingIcon = { SpringIconButton({ show = !show }) { MorphIcon(if (show) Icons.Default.VisibilityOff else Icons.Default.Visibility, tr("显示或隐藏", "Show or hide")) } })
+                    AnimatedVisibility(byKey, enter = expandVertically(Motion.default()) + fadeIn(Motion.effects()), exit = shrinkVertically(Motion.default()) + fadeOut(Motion.effects())) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (data.keys.isNotEmpty()) Pick(if (keyId == null) tr("请选择密钥", "Choose a key") else tr("使用密钥", "Key"), data.keys.map<SshKey, Pair<String?, String>> { it.id to "${it.name} · ${it.type.removePrefix("ssh-")}" }, keyId) { edit(s.copy(keyId = it)) }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SpringTonalButton(import) { Icon(Icons.Default.FileOpen, null, Modifier.size(18.dp)); Text(tr(" 导入密钥文件", " Import key file")) }
+                                SpringTextButton({ Nav.push(Screen.KeyList) }) { Text(tr("管理密钥", "Manage keys")) }
+                            }
+                        }
+                    }
+                    Field(tr("分组（可选）", "Group (optional)"), s.group) { edit(s.copy(group = it.trim())) }
+                    Pick(tr("跳板机", "Bastion"), listOf<Pair<String?, String>>(null to tr("直接连接", "Direct")) + data.servers.filter { it.id != s.id }.map { it.id to it.title }, s.bastionId) { edit(s.copy(bastionId = it)) }
+                    Field(tr("终端启动命令（可选）", "Terminal startup command (optional)"), s.startup, type = KeyboardType.Uri) { edit(s.copy(startup = it)) }
+                    data.hostKeys[ready.hostAlias]?.let { k ->
+                        Section(tr("主机指纹", "Host key")) {
+                            Text(fingerprint(k), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                            SpringTextButton({ Store.update { it.copy(hostKeys = it.hostKeys - ready.hostAlias) } }) { Text(tr("清除（重装系统后使用）", "Clear (after a reinstall)")) }
+                        }
+                    }
+                    if (!pinned) foot()
+                }
+                if (pinned) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
+                    Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), Arrangement.spacedBy(10.dp)) { foot() }
                 }
             }
         }

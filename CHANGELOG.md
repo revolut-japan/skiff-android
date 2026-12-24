@@ -2,6 +2,26 @@
 
 ## 1.3.0 — 2026-12-24
 
+全新界面：每一页都是同一片海 A new look: every page is a place on the same sea
+
+天空放标题，水面放场景，水下放内容，底部是海床。所有图形由代码绘制，颜色跟随 Material 主题，深色模式下变成星空和月亮。
+
+| 页面 Page | 场景 Scene |
+|---|---|
+| 首页 Home | 每台服务器是一条小船，CPU 越高浪越高；离线的船会倾斜、没有企鹅 a skiff per server, riding as high as its load |
+| 服务器 Server | 负载就是水位；连不上时起雾 load is the water level; fog while it is out of reach |
+| 终端 Terminal | 灯塔 a lighthouse |
+| Docker | 货轮，每个容器是一个货柜 a cargo ship with a box per container |
+| 隧道 Tunnels | 潜水艇，并画出“手机 → 服务器 → 目标”的路线 a submarine, and the route from phone to target |
+| 密钥 Keys | 夕阳下的宝箱 a treasure chest at sunset |
+| 工具 Tools | 小岛与工具箱，每件工具是一个救生圈 an island, with a ring buoy per tool |
+| 设置 Settings | 船舵 the helm |
+
+- **底栏变成潜水艇**：舷窗是页面，当前页亮灯，企鹅坐在玻璃罩里跟着移动；长窗显示当前服务器的 CPU 水位；艇身颜色跟随所在页面 the bottom bar is a submarine: lit porthole for the current page, a long window with the load of the server in focus, painted in the colour of the page
+- **添加服务器**：“测试连接”和“保存”固定在底部，测试结果不会再落在屏幕外 Test and Save stay in view, and so does the result
+- **默认配色改为海蓝**：仍在用旧默认配色（砖红）的会自动换成新配色，想换回可在 设置 → 主题配色 里选 the default palette is now sea blue; the old one can still be selected
+- 每台服务器的代表色更鲜明 clearer colours for servers
+
 服务器页重做 A new server page
 
 原来的封面页、数字列表页和“正在监控”页内容重复，切换靠隐藏手势，现在合并成一页，交互和界面都重新设计。

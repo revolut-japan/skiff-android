@@ -169,7 +169,7 @@ private fun Root(data: AppData) {
             Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets.only(WindowInsetsSides.Horizontal))) {
                 if (wide) Panes(page) { s -> if (s == null) Tabs(data, states) else PageOf(data, states, s) }
                 else Pages(page, { s -> if (s == null) Tabs(data, states) else PageOf(data, states, s) })
-                FloatingBar(data, states, bar, Modifier.align(Alignment.BottomCenter))
+                Dock(data, states, bar, Modifier.align(Alignment.BottomCenter))
             }
             Nav.alertFor?.let { id -> data.servers.find { it.id == id }?.let { AlertDialogFor(it) { Nav.alertFor = null } } }
             Nav.deleting?.let { id -> data.servers.find { it.id == id }?.let { DeleteServer(data, it) { Nav.deleting = null } } }

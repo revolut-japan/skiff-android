@@ -42,14 +42,14 @@ private val DAY = arrayOf(
     longArrayOf(0xFFB4EEE2, 0xFFFFF6D6, 0xFF22B8A6, 0xFF0F8C82, 0xFF07595A, 0xFF06383A),
     longArrayOf(0xFFDFC9FF, 0xFFFFE6E0, 0xFFA277E6, 0xFF7A4DC4, 0xFF4A2A8A, 0xFF2B1458),
     longArrayOf(0xFFCBF0BA, 0xFFFFF9D2, 0xFF5DB955, 0xFF3A8F3F, 0xFF1C5A2B, 0xFF123818),
-    longArrayOf(0xFFFFC9B6, 0xFFFFEFC9, 0xFFF58B62, 0xFFD25F3F, 0xFF8E3527, 0xFF4B170C),
+    longArrayOf(0xFFFFD6A6, 0xFFFFF4D2, 0xFFF2A03D, 0xFFCC7420, 0xFF84430F, 0xFF452206),
 )
 private val NIGHT = arrayOf(
     longArrayOf(0xFF040A16, 0xFF143C68, 0xFF2E86D8, 0xFF17508C, 0xFF0A2747, 0xFFE3F0FF),
     longArrayOf(0xFF03100E, 0xFF0F4D47, 0xFF1AA294, 0xFF0D655E, 0xFF06302E, 0xFFDDF9F3),
     longArrayOf(0xFF0B0616, 0xFF40246E, 0xFF8E5BD6, 0xFF56309A, 0xFF261248, 0xFFF1E6FF),
     longArrayOf(0xFF050E05, 0xFF1F5026, 0xFF4BA84C, 0xFF29702F, 0xFF0F3517, 0xFFE5FAE0),
-    longArrayOf(0xFF140705, 0xFF64291A, 0xFFDB6B47, 0xFF9A3F29, 0xFF47190F, 0xFFFFE9E0),
+    longArrayOf(0xFF140B03, 0xFF5E3812, 0xFFDE9238, 0xFF96591B, 0xFF45270A, 0xFFFFEEDB),
 )
 
 private fun hue(c: Color) = FloatArray(3).also { ColorUtils.colorToHSL(c.toArgb(), it) }[0]
@@ -71,7 +71,8 @@ fun seas(dark: Boolean, black: Boolean, fog: Boolean, storm: List<Boolean>): Lis
     return remember(primary, dark, black, fog, storm) {
         (if (dark) NIGHT else DAY).mapIndexed { i, a ->
             val c = a.map { Color(it) }
-            val lean = ((hue(primary) - hue(c[2]) + 540f) % 360f - 180f).coerceIn(-12f, 12f)
+            // the last one is lit by the evening sun and stays amber: any redder and it looks like an alarm
+            val lean = if (i == 4) 0f else ((hue(primary) - hue(c[2]) + 540f) % 360f - 180f).coerceIn(-12f, 12f)
             fun tone(k: Int) = c[k].turn(lean).let { if (fog) it.fog(.7f) else it }
             fun sky(k: Int) = tone(k).let { if (storm[i] && !fog) lerp(it, if (dark) Color(0xFF6B1A12) else Color(0xFFFF9C85), if (k == 0) .7f else .45f) else it }
             val deep = tone(4)
@@ -87,6 +88,16 @@ private val CALM = List(5) { false }
 fun pageSea(i: Int): Sea {
     val cs = MaterialTheme.colorScheme
     return seas(cs.surface.luminance() < .3f, cs.background == Color.Black, false, CALM)[i]
+}
+
+/** Blue water under a red evening sky. */
+@Composable
+fun sunset(): Sea {
+    val cs = MaterialTheme.colorScheme
+    val black = cs.background == Color.Black
+    val abyss = if (black) Color.Black else Color(0xFF0C2436)
+    return if (cs.surface.luminance() < .3f) Sea(if (black) Color.Black else Color(0xFF1B0D20), Color(0xFF74353D), Color(0xFF3A86A8), Color(0xFF235C7C), Color(0xFF123248), abyss, Color(0xFFFFE9E0))
+    else Sea(Color(0xFFFFB9A3), Color(0xFFFFEFC4), Color(0xFF3F93BD), Color(0xFF276D99), Color(0xFF184566), Color(0xFF0F2C45), Color(0xFF431A10))
 }
 
 /** A sea in the colour of the Material theme. */

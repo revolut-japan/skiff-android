@@ -96,7 +96,7 @@ fun KeysScreen(data: AppData) {
     var message by remember { mutableStateOf<String?>(null) }
     val import = rememberKeyImporter { }
     val intake = rememberKeyIntake { }
-    val sea = pageSea(SYS)
+    val sea = sunset()
     SeaPage(tr("SSH 密钥", "SSH keys"), sea, true, stage = {
         Stage(sea, true, 240.dp, 62.dp, scene = { w -> island(Offset(size.width - 104.dp.toPx(), w.y), w.t) { chest(data.keys.isNotEmpty()) } }) {
             Words(sea, tr("只加密保存在这台手机上", "Encrypted, on this phone only"), if (data.keys.isEmpty()) tr("还没有密钥", "No keys yet") else tr("${data.keys.size} 把密钥", if (data.keys.size == 1) "1 key" else "${data.keys.size} keys"))

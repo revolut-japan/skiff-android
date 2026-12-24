@@ -107,7 +107,7 @@ fun WaterLevel(points: List<Point>, series: List<Series>, hi: Float?, interval: 
     var pick by remember { mutableStateOf<Long?>(null) }
     var touching by remember { mutableStateOf(false) }
     var drag by remember { mutableStateOf<Float?>(null) }
-    LaunchedEffect(pick, touching) { if (pick != null && !touching) { delay(2500); pick = null } }
+    LaunchedEffect(pick, touching) { if (pick != null && !touching) { delay(4000); pick = null } }
     if (points.isEmpty()) {
         Harbour(tr("在线", "Online"), tr("马上就好", "One moment"), tr("正在读取第一组数据", "Reading the first samples"), live, sea, hull)
         return

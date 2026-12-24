@@ -1,7 +1,9 @@
 # 动效 Motion
 
-首页与底栏的风格参考 Material 3 Expressive 与播放器 [Yoin 的动效设计](https://www.bilibili.com/video/BV1v1UQzVE24)；服务器页是 Skiff 自己的设计，把负载画成水位。实现见 `Motion.kt` 与 `WaterLevel.kt`，均为原创代码。
-Home and the floating bar are inspired by Material 3 Expressive and the motion design of the Yoin player. The server page is Skiff's own design and draws load as a water level. All code is original.
+整个 App 是一片海：天空放标题，水面放场景，水下放内容，底部是海床。场景见 `Scenes.kt`，海水与天空见 `Sea.kt`，页面框架见 `Pages.kt`，底栏见 `Dock.kt`，水位图见 `WaterLevel.kt`。图形全部由代码绘制，没有图片素材。
+The whole app is one sea: titles in the sky, scenes on the surface, content below it, sand at the bottom. Everything is drawn in code.
+
+弹簧参数参考 Material 3 Expressive。Springs follow Material 3 Expressive.
 
 | 弹簧 Spring | damping | stiffness | 用途 Use |
 |---|---|---|---|
@@ -13,11 +15,12 @@ Home and the floating bar are inspired by Material 3 Expressive and the motion d
 | 动作 Gesture | 反应 Reaction |
 |---|---|
 | 按下按钮 Press | 圆角收紧并压扁，松手回弹 corners tighten, body squashes, springs back |
-| 按下封面 Press a cover | 底板与封面向相反方向倾斜 the backing shape and the cover lean apart |
+| 切换页面 Change tabs | 舷窗亮灯，企鹅坐着玻璃罩滑过去，螺旋桨加速 the porthole lights up, the bird rides over in its dome, the propeller speeds up |
 | 终端按键 Terminal keys | 按下的键变宽，相邻键让位 the pressed key widens, neighbours give way |
-| 连接、保存、开启 Connect, save, enable | 半调圆点波纹 halftone burst |
-| 上滑首页 Scroll home | 底栏收起，回滑时弹回；内容在底栏后化成网点 the bar leaves and springs back; content dissolves into dots behind it |
-| 负载变化 Load changes | 水面升降，小船跟着浮沉 the water rises or falls and the skiff rides on it |
+| 连接、保存、开启 Connect, save, enable | 水面涟漪和水滴 rings and drops of water |
+| 上滑首页 Scroll home | 潜水艇下潜，回滑时浮上来 the submarine dives and comes back up |
+| 负载变化 Load changes | 水面升降，小船跟着浮沉，负载越高晃得越厉害 the water rises or falls and the skiff rides on it, rocking more under load |
+| 离线 Offline | 起雾，海面平静，船倾斜 fog, a flat sea and a listing boat |
 | 在图上横滑 Slide across the chart | 竖线跟随手指，大号数字变成那一刻的读数 a line follows the finger, the big number shows that moment |
 | 拖动铃铛标签 Drag the bell | 告警线跟随手指，每 5% 轻震一下 the alert level follows, with a tick every 5% |
 | 点读数或左右滑 Tap a reading or swipe | 换到对应的一页，下划线跟随手指 opens the page behind it, the marker follows the finger |

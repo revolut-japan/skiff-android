@@ -5,7 +5,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -123,7 +122,7 @@ fun Fleet(servers: List<Server>, all: List<Server>, states: Map<String, ServerSt
     val words = @Composable {
         if (all.isEmpty()) Words(sea, tr("欢迎", "Welcome"), tr("准备出海", "Ready to sail"), tr("加一台服务器，它就会出现在海上", "Add a server and it appears on the water"))
         else Words(sea, tr("共 ${all.size} 台", "${all.size} in total"), if (off > 0) tr("$off 台离线", "$off offline") else tr("$on 台在线", "$on online"),
-            tr("合计 ", "Total ") + "↓ ${bytes(all.sumOf { st(it).metrics?.rxRate ?: 0.0 })}/s   ↑ ${bytes(all.sumOf { st(it).metrics?.txRate ?: 0.0 })}/s")
+            tr("合计 ", "Total ") + "↓ ${bytes(all.sumOf { st(it).metrics?.rxRate ?: 0.0 })}/s   ↑ ${bytes(all.sumOf { st(it).metrics?.txRate ?: 0.0 })}/s", line = true)
     }
     if (servers.isEmpty()) return Stage(sea, true, 268.dp, 74.dp, scene = { w ->
         val x = size.width * .72f
@@ -135,13 +134,14 @@ fun Fleet(servers: List<Server>, all: List<Server>, states: Map<String, ServerSt
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val slot = (maxWidth / servers.size).coerceAtLeast(118.dp)
         Box(Modifier.horizontalScroll(rememberScrollState())) {
-            Box(Modifier.width(slot * servers.size).height(300.dp)) {
+            Box(Modifier.width(slot * servers.size).height(312.dp)) {
                 val phase = rememberClock(3000)
                 Canvas(Modifier.matchParentSize()) {
                     val t = phase.value
                     val cell = size.width / servers.size
-                    val calm = size.height - 86.dp.toPx()
-                    val high = 82.dp.toPx()
+                    val calm = size.height - 88.dp.toPx()
+                    // a full load still leaves the flags below the text
+                    val high = 62.dp.toPx()
                     fun level(i: Int) = load[i.coerceIn(0, load.lastIndex)].value
                     fun y(x: Float): Float {
                         // eases from one server's level to the next
@@ -171,7 +171,7 @@ fun Fleet(servers: List<Server>, all: List<Server>, states: Map<String, ServerSt
 @Composable
 private fun Berth(s: Server, st: ServerState, modifier: Modifier) = ServerLink(s, modifier) { m ->
     Column(m.padding(horizontal = 6.dp, vertical = 12.dp), Arrangement.Bottom, Alignment.CenterHorizontally) {
-        Text(s.title, Modifier.basicMarquee(iterations = 2), color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+        CapType { Text(s.title, color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         Text(
             when { st.status == Status.OFFLINE -> tr("离线", "Offline"); st.metrics == null || st.history.isEmpty() -> tr("连接中", "Connecting"); else -> "CPU ${st.metrics.cpu.roundToInt()}%" },
             color = Color.White.copy(alpha = .85f), style = MaterialTheme.typography.labelMedium, maxLines = 1
@@ -261,11 +261,12 @@ private fun Tides(servers: List<Server>, states: Map<String, ServerState>, modif
                 ServerLink(s, Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp)) { m ->
                     Row(m.background(back).drawBehind {
                         val n = h.size
-                        fun y(v: Float) = size.height * (1 - .06f - .84f * (v / 100).coerceIn(0f, 1f))
+                        // the lower half belongs to the text
+                        fun y(v: Float) = size.height * (.5f - .42f * (v / 100).coerceIn(0f, 1f))
                         val line = Path().apply { h.forEachIndexed { i, p -> val x = if (n == 1) 0f else size.width * i / (n - 1); if (i == 0) moveTo(x, y(p.cpu)) else lineTo(x, y(p.cpu)) }; if (n == 1) lineTo(size.width, y(h[0].cpu)) }
                         val body = Path().apply { addPath(line); lineTo(size.width, size.height); lineTo(0f, size.height); close() }
                         drawPath(body, water); drawPath(line, c, style = Stroke(2.5f.dp.toPx(), join = StrokeJoin.Round))
-                    }.heightIn(min = 54.dp).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    }.heightIn(min = 68.dp).padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.Bottom) {
                         Text(s.title, Modifier.weight(1f), color = cs.onSurface, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(percent(avg[k].toFloat()), color = cs.onSurface, style = MaterialTheme.typography.titleMedium)
                     }

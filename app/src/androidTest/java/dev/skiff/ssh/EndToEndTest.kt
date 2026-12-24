@@ -34,7 +34,7 @@ class EndToEndTest {
         unblock()
         val end = System.currentTimeMillis() + ms
         while (true) {
-            ui.wait(Until.findObject(by), minOf(3000L, ms))?.let { return it }
+            ui.wait(Until.findObject(by), minOf(1000L, ms))?.let { return it }
             if (System.currentTimeMillis() >= end) return null
             if (android.os.Build.VERSION.SDK_INT >= 34) ins.uiAutomation.clearCache()
         }
@@ -338,7 +338,9 @@ class EndToEndTest {
         assertEquals("a", (Nav.stack.last() as Screen.Detail).id)
         // reading the history with a finger must not turn the page
         val chart = (ui.wait(Until.findObject(By.descStartsWith("CPU 曲线")), 5000) ?: throw AssertionError("no chart")).visibleBounds
-        ui.swipe(chart.left + chart.width() * 6 / 10, chart.centerY(), chart.left + chart.width() / 5, chart.centerY(), 60); text("秒前", 3000); snap("reading")
+        ui.swipe(chart.left + chart.width() * 6 / 10, chart.centerY(), chart.left + chart.width() / 5, chart.centerY(), 60)
+        // "12:34:56  ·  40 秒前"
+        find(By.text(java.util.regex.Pattern.compile("\\d\\d:\\d\\d:\\d\\d .*前")), 4000) ?: run { snap("missing"); throw AssertionError("no reading under the finger") }; snap("reading")
         desc("CPU 告警线").visibleBounds.let { r -> ui.swipe(r.centerX(), r.centerY(), r.centerX(), r.centerY() + r.height() * 3 / 2, 60) }
         until("flood mark") { Store.now.servers.first { it.id == "a" }.alert.let { it.enabled && it.cpu in 25..65 } }
         snap("flood-mark")

@@ -83,14 +83,14 @@ fun Stage(sea: Sea, live: Boolean, height: Dp, depth: Dp, under: DrawScope.(Swel
     words()
 }
 
-/** Three lines in the sky: a small one, the message, and what else there is to say. */
+/** Three lines in the sky: a small one, the message, and what else there is to say, in one [line] if ships pass below. */
 @Composable
-fun Words(sea: Sea, label: String, title: String, note: String = "", modifier: Modifier = Modifier) = CapType {
+fun Words(sea: Sea, label: String, title: String, note: String = "", modifier: Modifier = Modifier, line: Boolean = false) = CapType {
     val type = MaterialTheme.typography
     Column(modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp)) {
         if (label.isNotEmpty()) Text(label, color = sea.ink, style = type.titleSmall)
         Text(title, color = sea.ink, style = if (title.length > 12) type.headlineMedium else type.displayMedium.copy(fontSize = 42.sp, lineHeight = 50.sp), maxLines = 1, softWrap = false)
-        if (note.isNotEmpty()) Text(note, Modifier.padding(top = 2.dp, end = 90.dp), color = sea.ink, style = type.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (note.isNotEmpty()) Text(note, Modifier.padding(top = 2.dp, end = if (line) 0.dp else 90.dp), color = sea.ink, style = type.titleSmall, maxLines = if (line) 1 else 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -146,9 +146,9 @@ fun SeaPage(
     state: LazyListState = rememberLazyListState(), stage: @Composable () -> Unit, content: LazyListScope.() -> Unit,
 ) {
     // on wide screens the floating bar stays, so pages end above it
-    val end = if (back && LocalWide.current) bottomInset() + 76.dp * LocalBar.current.value.coerceIn(0f, 1f) else 0.dp
+    val end = if (back && LocalWide.current) bottomInset() + DOCK * LocalBar.current.value.coerceIn(0f, 1f) else 0.dp
     Box(Modifier.fillMaxSize().then(if (back) Modifier.pane(sea) else Modifier.background(sea.sand)).padding(bottom = end)) {
-        Sky(listOf(sea), { 0f }, live, topInset() + 62.dp, Modifier.fillMaxSize(), noon = .62f)
+        Sky(listOf(sea), { 0f }, live, topInset() + 40.dp, Modifier.fillMaxSize(), noon = .74f)
         Column(Modifier.fillMaxSize().padding(top = topInset()).windowInsetsPadding(WindowInsets.ime.only(WindowInsetsSides.Bottom))) {
             TitleRow(title, sea, back, actions)
             Submerged(sea) {
@@ -165,7 +165,7 @@ fun SeaPage(
 /** A page around one tool or form: a strip of sea with the skiff, and the content on a sheet below. */
 @Composable
 fun Page(title: String, sea: Sea = themeSea(), hull: Color = Color(0xFFE4572E), actions: @Composable RowScope.() -> Unit = {}, content: @Composable BoxScope.() -> Unit) {
-    val end = if (LocalWide.current) bottomInset() + 76.dp * LocalBar.current.value.coerceIn(0f, 1f) else 0.dp
+    val end = if (LocalWide.current) bottomInset() + DOCK * LocalBar.current.value.coerceIn(0f, 1f) else 0.dp
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val high by animateDpAsState(if (typing) 18.dp else 78.dp, Motion.default(), label = "high")
     Box(Modifier.fillMaxSize().pane(sea).padding(bottom = end)) {
