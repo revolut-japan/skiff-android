@@ -24,6 +24,13 @@ Connects straight to your **Linux servers**, needs **nothing installed** on them
   <img src="docs/images/dark.webp" width="19%" alt="纯黑主题 Pure black theme">
   <img src="docs/images/motion.gif" width="19%" alt="动效 Motion">
 </p>
+<p align="center">
+  <img src="docs/images/terminal.webp" width="19%" alt="终端 Terminal">
+  <img src="docs/images/docker.webp" width="19%" alt="Docker">
+  <img src="docs/images/tunnels.webp" width="19%" alt="隧道 Tunnels">
+  <img src="docs/images/keys.webp" width="19%" alt="密钥 Keys">
+  <img src="docs/images/tools.webp" width="19%" alt="工具 Tools">
+</p>
 
 ## 功能 Features
 
