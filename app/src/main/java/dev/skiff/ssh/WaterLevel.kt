@@ -110,10 +110,7 @@ fun WaterLevel(points: List<Point>, series: List<Series>, hi: Float?, interval: 
     var drag by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(pick, touching) { if (pick != null && !touching) { delay(2500); pick = null } }
     if (points.isEmpty()) {
-        Column(Modifier.fillMaxWidth().height(260.dp).padding(20.dp), Arrangement.Center) {
-            Text(tr("正在读取第一组数据…", "Reading the first samples…"), color = sea.ink, style = type.titleMedium)
-            Spacer(Modifier.height(12.dp)); WavyLine()
-        }
+        Harbour(tr("在线", "Online"), tr("马上就好", "One moment"), tr("正在读取第一组数据", "Reading the first samples"), live, sea, hull, night)
         return
     }
     val last = points.last()
@@ -198,6 +195,8 @@ fun WaterLevel(points: List<Point>, series: List<Series>, hi: Float?, interval: 
             ) {
                 fun x(t: Long) = if (end == from) plot else plot * (t - from) / (end - from).toFloat()
                 fun path(run: List<Point>, i: Int) = Path().apply { run.forEachIndexed { k, p -> if (k == 0) moveTo(x(p.at), y(series[i].of(p), i)) else lineTo(x(p.at), y(series[i].of(p), i)) } }
+                // the air above the flood mark
+                if (armed) drawRect(Color(0xFFE5392F).copy(alpha = .16f), Offset(0f, sky), Size(w, (markY!! - sky).coerceAtLeast(0f)))
                 if (twin) {
                     parts.filter { it.size > 1 }.forEach { run ->
                         val hills = path(run, 0)
@@ -222,11 +221,6 @@ fun WaterLevel(points: List<Point>, series: List<Series>, hi: Float?, interval: 
                 }
                 // the scale lies over water and sky alike
                 if (!twin) for (g in 0..1) (sky + track * g / 2).let { drawLine(sea.ink.copy(alpha = .16f), Offset(0f, it), Offset(w, it), 1.dp.toPx()) }
-                if (markY != null) {
-                    if (armed) drawRect(cs.error.copy(alpha = .13f), Offset(0f, sky), Size(w, (markY - sky).coerceAtLeast(0f)))
-                    drawLine(Color.White.copy(alpha = .85f), Offset(0f, markY), Offset(w, markY), 4.dp.toPx())
-                    drawLine(if (armed) Color(0xFFC62828) else sea.ink.copy(alpha = .7f), Offset(0f, markY), Offset(w, markY), 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 5.dp.toPx())))
-                }
                 if (sel != null) {
                     val sx = x(sel.at)
                     val hit = y(series[0].of(sel))
@@ -246,12 +240,21 @@ fun WaterLevel(points: List<Point>, series: List<Series>, hi: Float?, interval: 
                 val amp = if (phase == null) 0f else if (hot) 4.dp.toPx() else 2.5f.dp.toPx()
                 val len = 42.dp.toPx()
                 fun wave(x: Float) = amp * ((x - plot) / 16.dp.toPx()).coerceIn(0f, 1f) * sin(2 * PI * (x / len - p)).toFloat()
+                fun flood() {
+                    if (markY == null) return
+                    drawLine(Color.White.copy(alpha = .85f), Offset(0f, markY), Offset(w, markY), 4.dp.toPx())
+                    drawLine(if (armed) Color(0xFFC62828) else sea.ink.copy(alpha = .7f), Offset(0f, markY), Offset(w, markY), 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 5.dp.toPx())))
+                }
+                // behind the skiff, or across the water once that has risen above the mark
+                val under = markY != null && markY > surf + 9.dp.toPx()
+                if (!under) flood()
                 skiff(Offset(boatX, surf + wave(boatX)), if (phase == null) 0f else (if (hot) 7f else 3.5f) * sin(2 * PI * p).toFloat(), p * 2, hull, night)
                 val line = Path().apply { moveTo(plot, surf) }
                 var x = plot
                 while (x < w) { x = minOf(x + 4f, w); line.lineTo(x, surf + wave(x)) }
                 // the front of the water covers the lower half of the hull
                 water(line, plot, w, sky, h, sea)
+                if (under) flood()
             }
 
             CapType {

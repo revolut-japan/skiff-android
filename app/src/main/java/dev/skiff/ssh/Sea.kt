@@ -88,7 +88,7 @@ private val SUN = floatArrayOf(.64f, .64f, .64f, .92f, .64f)
 
 /** The backdrop of the whole page. [below] is where the bar with the readings ends. */
 @Composable
-fun Sky(seas: List<Sea>, pager: PagerState, dark: Boolean, moving: Boolean, below: Dp, modifier: Modifier) {
+fun Sky(seas: List<Sea>, pager: PagerState, dark: Boolean, moving: Boolean, fog: Boolean, below: Dp, modifier: Modifier) {
     val drift = if (moving) rememberInfiniteTransition(label = "sky").animateFloat(0f, 1f, infiniteRepeatable(tween(90_000, easing = LinearEasing)), label = "drift") else null
     val stars = remember { Random(7).let { r -> List(52) { Triple(r.nextFloat(), r.nextFloat(), r.nextFloat()) } } }
     Canvas(modifier) {
@@ -105,8 +105,8 @@ fun Sky(seas: List<Sea>, pager: PagerState, dark: Boolean, moving: Boolean, belo
         }
         val sun = Offset(size.width * (SUN[i] + (SUN[i + 1] - SUN[i]) * f), top + 56.dp.toPx())
         val r = 25.dp.toPx()
-        val light = if (dark) Color(0xFFF6EFD2) else Color(0xFFFFCE54)
-        drawCircle(Brush.radialGradient(listOf(light.copy(alpha = if (dark) .28f else .6f), light.copy(alpha = 0f)), sun, r * 3), r * 3, sun)
+        val light = if (fog) (if (dark) Color(0xFF8D949C) else Color(0xFFF7F8F6)) else if (dark) Color(0xFFF6EFD2) else Color(0xFFFFCE54)
+        if (!fog) drawCircle(Brush.radialGradient(listOf(light.copy(alpha = if (dark) .28f else .6f), light.copy(alpha = 0f)), sun, r * 3), r * 3, sun)
         if (dark) {
             fun disc(o: Offset) = Path().apply { addOval(Rect(o, r)) }
             drawPath(Path.combine(PathOperation.Difference, disc(sun), disc(sun + Offset(-r * .55f, -r * .3f))), light)

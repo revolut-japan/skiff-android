@@ -102,35 +102,46 @@ fun ServerScreen(data: AppData, states: Map<String, ServerState>, page: Screen.D
     val end = if (wide) bottomInset() + 76.dp * LocalBar.current.value.coerceIn(0f, 1f) else 0.dp
     val shape = if (wide) RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp) else RoundedCornerShape(0.dp)
     BoxWithConstraints(Modifier.fillMaxSize().clip(shape).background(abyss)) {
-        // a phone on its side has no height to spare for a second bar, and beside the floating bar it takes more
-        val low = maxHeight < if (wide) 760.dp else 480.dp
-        Sky(seas, pager, dark, live, topInset() + 148.dp, Modifier.fillMaxSize().padding(bottom = end))
+        // beside the floating bar, and on a phone on its side, there is no room for a second bar
+        val low = wide || maxHeight < 480.dp
+        val off = st.status == Status.OFFLINE
+        Sky(seas, pager, dark, live, off, topInset() + if (off) 220.dp else 148.dp, Modifier.fillMaxSize().padding(bottom = end))
         Column(Modifier.fillMaxSize().padding(top = topInset(), bottom = end)) {
             CompositionLocalProvider(LocalContentColor provides ink) {
                 Header(data, states, s, st, low, ink) { Nav.push(Screen.Detail(it, pager.currentPage)) }
                 Readings(st, seas, hot, dark, ink, pager) { scope.launch { pager.animateScrollToPage(it) } }
             }
             AnimatedVisibility(st.status == Status.OFFLINE, enter = expandVertically(Motion.default()) + fadeIn(Motion.effects()), exit = shrinkVertically(Motion.default()) + fadeOut(Motion.effects())) { Trouble(s, st) }
-            HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), key = { it }) { i ->
+            HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth().drawWithContent {
+                drawContent()
+                val edge = 18.dp.toPx()
+                if (!low) drawRect(Brush.verticalGradient(listOf(abyss.copy(alpha = 0f), abyss), size.height - edge, size.height), Offset(0f, size.height - edge), Size(size.width, edge))
+            }, key = { it }) { i ->
                 val sea = seas[i]
                 val list = rememberLazyListState()
                 val rise = if (live) rememberInfiniteTransition(label = "air").animateFloat(0f, 1f, infiniteRepeatable(tween(60_000, easing = LinearEasing)), label = "rise") else null
                 SeaTheme(sea, dark) { CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                     LazyColumn(
                         // everything below the first item, which holds the surface, is under water
-                        Modifier.fillMaxSize().drawBehind {
+                        Modifier.fillMaxSize().drawWithContent {
                             val floor = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }?.let { (it.offset + it.size).toFloat() } ?: 0f
                             if (floor < size.height) {
                                 drawRect(Brush.verticalGradient(listOf(sea.deep, sea.abyss), floor, size.height), Offset(0f, floor), Size(size.width, size.height - floor))
                                 bubbles(floor, rise?.value ?: .4f, sea.foam)
                             }
+                            drawContent()
+                            // scrolled under water, the bar with the readings floats on the surface
+                            if (floor <= 0f) drawRect(sea.foam, size = Size(size.width, 3.dp.toPx()))
                         }, list, PaddingValues(bottom = 20.dp + if (low && !wide) bottomInset() else 0.dp)
                     ) {
                         val m = st.metrics
                         val look = Look(sea, hull, dark, live)
                         when {
                             i == SYS -> system(data, s, st, look)
-                            m == null -> item { Column(Modifier.height(260.dp).padding(SIDE), Arrangement.Center) { if (st.status != Status.OFFLINE) WavyLine() } }
+                            m == null -> {
+                                item { if (off) Harbour(tr("离线", "Offline"), tr("没有读数", "No readings"), tr("连上以后这里会显示水位", "The water level appears once it is connected"), false, sea, hull, dark) else Harbour(tr("正在连接", "Connecting"), tr("马上就好", "One moment"), "${s.host}:${s.port}", true, sea, hull, dark) }
+                                if (i != NET) item { AlertCard(data, s) }
+                            }
                             i == CPU -> cpu(data, s, st, m, look)
                             i == MEM -> memory(data, s, st, m, look)
                             i == DISK -> disk(data, s, st, m, look)
@@ -139,7 +150,7 @@ fun ServerScreen(data: AppData, states: Map<String, ServerState>, page: Screen.D
                     }
                 } }
             }
-            if (!low) Actions(s, st, wide, abyss)
+            if (!low) Actions(s, st, abyss)
         }
     }
 }
@@ -270,11 +281,11 @@ private fun Trouble(s: Server, st: ServerState) {
 
 /** Always in reach of the thumb and never on top of the content. */
 @Composable
-private fun Actions(s: Server, st: ServerState, wide: Boolean, back: Color) {
+private fun Actions(s: Server, st: ServerState, back: Color) {
     val cs = MaterialTheme.colorScheme
     val bright = if (isDark(Store.now.settings)) cs.primary else cs.inversePrimary
     val running = Sessions.list.lastOrNull { it.server.id == s.id && it.status != Status.OFFLINE }
-    CapType { Row(Modifier.fillMaxWidth().background(back).padding(horizontal = 12.dp, vertical = 10.dp).padding(bottom = if (wide) 0.dp else bottomInset()).height(58.dp), Arrangement.spacedBy(10.dp)) {
+    CapType { Row(Modifier.fillMaxWidth().background(back).padding(horizontal = 12.dp, vertical = 10.dp).padding(bottom = bottomInset()).height(58.dp), Arrangement.spacedBy(10.dp)) {
         BarButton(Icons.Default.Terminal, if (running != null) tr("回到终端", "Back to terminal") else tr("终端", "Terminal"), tr("打开终端", "Open terminal"), bright, FEATHERY, Modifier.weight(1.7f)) {
             if (running != null) Nav.resume(running) else Nav.terminal(s)
         }
@@ -340,7 +351,12 @@ private fun LazyListScope.disk(data: AppData, s: Server, st: ServerState, m: Met
 
 private fun LazyListScope.network(data: AppData, st: ServerState, m: Metrics, look: Look) {
     item { WaterLevel(st.history, listOf(Series(tr("↓ 下载", "↓ Download")) { it.rx }, Series(tr("↑ 上传", "↑ Upload")) { it.tx }), null, data.settings.interval, look.live, look.sea, look.hull, look.dark, ::rate) }
-    item { Board(Icons.Default.Lan, tr("网卡", "Interfaces"), if ("conns" in data.settings.badges) st.info?.conns?.let { tr("$it 个 TCP 连接", "$it TCP connections") } else null) {
+    item { Board(Icons.Default.SwapVert, tr("流量", "Traffic"), tr("开机以来，所有网卡合计", "Since boot, all interfaces")) {
+        val sum = listOf(tr("已下载", "Received") to bytes(m.nics.sumOf { it.rx.toDouble() }), tr("已上传", "Sent") to bytes(m.nics.sumOf { it.tx.toDouble() }))
+        val conns = if ("conns" in data.settings.badges) st.info?.conns else null
+        Stats(*(sum + listOfNotNull(conns?.let { tr("TCP 连接", "TCP conns") to "$it" })).toTypedArray())
+    } }
+    item { Board(Icons.Default.Lan, tr("网卡", "Interfaces")) {
         m.nics.forEach { n -> Entry(n.name, tr("累计 ↓ ${bytes(n.rx.toDouble())}   ↑ ${bytes(n.tx.toDouble())}", "Total ↓ ${bytes(n.rx.toDouble())}   ↑ ${bytes(n.tx.toDouble())}"), "↓ ${bytes(n.rxRate)}/s", null, "↑ ${bytes(n.txRate)}/s", mono = true) }
     } }
 }
@@ -415,8 +431,8 @@ private fun Stats(vararg v: Pair<String, String>) {
     Row(Modifier.fillMaxWidth().padding(start = SIDE, end = SIDE, top = 14.dp, bottom = 4.dp), Arrangement.spacedBy(8.dp)) {
         v.forEachIndexed { i, (k, x) ->
             val (bg, fg) = when (i) { 0 -> cs.primaryContainer to cs.onPrimaryContainer; 1 -> cs.secondaryContainer to cs.onSecondaryContainer; else -> cs.tertiaryContainer to cs.onTertiaryContainer }
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(bg).padding(horizontal = 12.dp, vertical = 12.dp)) {
-                CapType { Text(x, color = fg, style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp), maxLines = 1, softWrap = false) }
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(bg).padding(horizontal = 11.dp, vertical = 12.dp)) {
+                CapType { Text(x, color = fg, style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp), maxLines = 1, softWrap = false) }
                 Text(k, color = fg.copy(alpha = .8f), style = MaterialTheme.typography.labelMedium, maxLines = 1)
             }
         }

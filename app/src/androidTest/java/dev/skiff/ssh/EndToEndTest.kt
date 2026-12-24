@@ -29,8 +29,18 @@ class EndToEndTest {
     private fun snap(name: String) { Thread.sleep(1200); ui.takeScreenshot(File(ctx.getExternalFilesDir(null), "%02d-%s.png".format(++shot, name))) }
     /** The emulator's own launcher sometimes hangs and covers everything with a dialog. */
     private fun unblock() { ui.findObject(By.res("android", "aerr_wait"))?.let { runCatching { it.click() }; Thread.sleep(800) } }
-    private fun text(t: String, ms: Long = 20_000) = unblock().let { ui.wait(Until.findObject(By.textContains(t)), ms) } ?: run { snap("missing"); throw AssertionError("not on screen: $t") }
-    private fun desc(t: String, ms: Long = 20_000) = unblock().let { ui.wait(Until.findObject(By.desc(t)), ms) } ?: run { snap("missing"); throw AssertionError("not on screen: $t") }
+    /** The test framework caches the screen, and a flood of live updates can leave it with an old picture. */
+    private fun find(by: androidx.test.uiautomator.BySelector, ms: Long): androidx.test.uiautomator.UiObject2? {
+        unblock()
+        val end = System.currentTimeMillis() + ms
+        while (true) {
+            ui.wait(Until.findObject(by), minOf(3000L, ms))?.let { return it }
+            if (System.currentTimeMillis() >= end) return null
+            if (android.os.Build.VERSION.SDK_INT >= 34) ins.uiAutomation.clearCache()
+        }
+    }
+    private fun text(t: String, ms: Long = 20_000) = find(By.textContains(t), ms) ?: run { snap("missing"); throw AssertionError("not on screen: $t") }
+    private fun desc(t: String, ms: Long = 20_000) = find(By.desc(t), ms) ?: run { snap("missing"); throw AssertionError("not on screen: $t") }
     /** Live updates can recycle a node between finding and clicking it. */
     private fun tap(find: () -> androidx.test.uiautomator.UiObject2) {
         repeat(5) { try { find().click(); return } catch (e: androidx.test.uiautomator.StaleObjectException) { Thread.sleep(300) } }
@@ -68,8 +78,8 @@ class EndToEndTest {
         // a process opens in place and shows its whole command line
         swipeUp(); val busy = Monitor.states.value["a"]!!.metrics!!.procs[0].name
         tap { text(busy) }
-        if (ui.wait(Until.findObject(By.textContains("复制命令")), 8000) == null) ui.dumpWindowHierarchy(File(ctx.getExternalFilesDir(null), "chips.xml"))
         text("已运行"); until("command line") { !ui.hasObject(By.textContains("已运行 …")) }; snap("server-process")
+        swipeUp(); text("复制命令"); snap("server-process-2")
         for ((t, inside) in listOf("内存" to "已用", "磁盘" to "挂载点", "网络" to "网卡", "系统" to "处理器")) { tapReading(t); text(inside); snap("server-$t") }
         swipeUp(); text("出口检测"); snap("server-more")
         ui.pressBack(); text("我的服务器"); tapTop("测试服务器")
@@ -294,7 +304,7 @@ class EndToEndTest {
         for ((t, inside) in listOf("内存" to "已用", "磁盘" to "挂载点", "网络" to "网卡", "系统" to "处理器")) {
             // the names above the readings stop growing at 1.15
             ui.findObjects(By.text(t)).minByOrNull { it.visibleBounds.top }!!.visibleBounds.let { assertTrue("$t is cut off: ${it.height()}", it.height() >= 16 * 1.15f * ctx.resources.displayMetrics.density * .95f) }
-            tapReading(t); text(inside); snap("large-$t")
+            tapReading(t); snap("large-$t"); swipeUp(); text(inside)
         }
         // the end of the longest page can be reached and is not covered by the buttons
         repeat(5) { swipeUp() }
