@@ -272,13 +272,14 @@ class EndToEndTest {
         for (t in listOf("终端", "工具", "首页")) { press(desc(t), 200); Thread.sleep(300); if (t != "首页") snap("tab-$t") }
         press(desc("设置"), 200); text("主题配色"); snap("tab-设置"); press(desc("首页"), 200); text("我的服务器"); Thread.sleep(800)
         tapTop("东京 · 主站"); desc("切换视图"); Thread.sleep(600); snap("cover")
+        assertEquals("a", (Nav.stack.last() as Screen.Detail).id)
         swipeUp(); text("运行时间"); snap("list")
         tap { desc("切换视图") }; Thread.sleep(900)
         press(desc("实时监控"), 200); text("正在监控"); Thread.sleep(700)
         desc("CPU 告警线").visibleBounds.let { r -> ui.swipe(r.centerX(), r.bottom - 30, r.centerX(), r.top + 20, 45) }
         until("threshold") { Store.now.servers.first { it.id == "a" }.alert.let { it.enabled && it.cpu >= 90 } }
         snap("live"); Thread.sleep(500)
-        ui.swipe(ui.displayWidth * 2 / 5, ui.displayHeight * 3 / 10, ui.displayWidth / 12, ui.displayHeight * 3 / 10, 12); until("swiped to the next server") { Nav.live == "b" }; Thread.sleep(600); snap("live-next")
+        text("CPU %").visibleBounds.let { r -> ui.swipe(ui.displayWidth * 2 / 5, r.bottom + 60, ui.displayWidth / 12, r.bottom + 60, 12) } until("swiped to the next server") { Nav.live == "b" }; Thread.sleep(600); snap("live-next")
         ui.pressBack(); Thread.sleep(700)
         tap { desc("更多操作") }; Thread.sleep(400); snap("menu"); tap { text("删除") }; Thread.sleep(700); snap("delete"); tap { text("取消") }; Thread.sleep(400)
         press(desc("打开终端"), 200)

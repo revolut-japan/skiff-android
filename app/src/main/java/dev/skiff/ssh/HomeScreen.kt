@@ -158,7 +158,13 @@ private fun when_(st: ServerState) = when (st.status) {
 private fun Activity(data: AppData, states: Map<String, ServerState>) {
     fun st(s: Server) = states[s.id] ?: ServerState()
     // coarse load steps, so that the cards don't trade places on every sample
-    val top = data.servers.sortedByDescending { s -> val x = st(s); if (x.status == Status.OFFLINE) 1000 else x.metrics?.let { (maxOf(it.cpu, it.mem, it.disk) / 25).toInt() } ?: -1 }.take(3)
+    // ranked by load once, not on every reading: cards that trade places under a finger open the wrong server
+    val offline = data.servers.filter { st(it).status == Status.OFFLINE }.map { it.id }
+    val loaded = data.servers.all { st(it).metrics != null || it.id in offline }
+    val order = remember(data.servers.map { it.id }, offline, loaded) {
+        data.servers.sortedByDescending { s -> val x = st(s); if (x.status == Status.OFFLINE) 1000 else x.metrics?.let { (maxOf(it.cpu, it.mem, it.disk) / 25).toInt() } ?: -1 }.map { it.id }
+    }
+    val top = order.take(3).mapNotNull { id -> data.servers.find { it.id == id } }
     val on = data.servers.count { st(it).status == Status.ONLINE }
     val off = data.servers.count { st(it).status == Status.OFFLINE }
     val cs = MaterialTheme.colorScheme
