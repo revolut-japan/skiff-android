@@ -6,7 +6,11 @@ import com.jcraft.jsch.KeyPair
 import com.jcraft.jsch.UIKeyboardInteractive
 import com.jcraft.jsch.UserInfo
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
+import org.bouncycastle.crypto.util.OpenSSHPrivateKeyUtil
+import org.bouncycastle.crypto.util.OpenSSHPublicKeyUtil
 import java.io.ByteArrayOutputStream
+import java.security.SecureRandom
 import java.util.Base64
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
@@ -34,12 +38,19 @@ object Keys {
     }
 
     fun generate(name: String, rsa: Boolean): SshKey {
-        val kp = if (rsa) KeyPair.genKeyPair(JSch(), KeyPair.RSA, 4096) else KeyPair.genKeyPair(JSch(), KeyPair.ED25519)
-        try {
-            val out = ByteArrayOutputStream()
-            if (rsa) kp.writePrivateKey(out) else kp.writeOpenSSHv1PrivateKey(out, null)
-            return describe(name, kp.publicKeyBlob, out.toString("UTF-8"), "")
-        } finally { kp.dispose() }
+        if (rsa) {
+            val kp = KeyPair.genKeyPair(JSch(), KeyPair.RSA, 4096)
+            try {
+                val out = ByteArrayOutputStream()
+                kp.writePrivateKey(out)
+                return describe(name, kp.publicKeyBlob, out.toString("UTF-8"), "")
+            } finally { kp.dispose() }
+        }
+        // JSch cannot export Ed25519 keys, BouncyCastle writes the OpenSSH format directly
+        val key = Ed25519PrivateKeyParameters(SecureRandom())
+        val body = Base64.getMimeEncoder(70, "\n".toByteArray()).encodeToString(OpenSSHPrivateKeyUtil.encodePrivateKey(key))
+        val pem = "-----BEGIN OPENSSH PRIVATE KEY-----\n$body\n-----END OPENSSH PRIVATE KEY-----\n"
+        return describe(name, OpenSSHPublicKeyUtil.encodePublicKey(key.generatePublicKey()), pem, "")
     }
 
     private fun describe(name: String, blob: ByteArray, text: String, pass: String): SshKey {
