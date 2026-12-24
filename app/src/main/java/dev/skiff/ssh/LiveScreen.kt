@@ -15,6 +15,7 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -185,7 +186,8 @@ private fun Live(data: AppData, states: Map<String, ServerState>, s: Server, ris
     val main = if (cs.surface.luminance() < .3f) cs.primaryContainer else lerp(cs.primary, artColor("skiff"), .15f)
 
     val art: @Composable (Modifier) -> Unit = { m ->
-        HorizontalPager(pager, m.graphicsLayer { val k = .55f + .45f * rise(); scaleX = k; scaleY = k; transformOrigin = TransformOrigin(.1f, .7f) }, pageSpacing = 14.dp) { i ->
+        HorizontalPager(pager, m.graphicsLayer { val k = .55f + .45f * rise(); scaleX = k; scaleY = k; transformOrigin = TransformOrigin(.1f, .7f) }, pageSpacing = 14.dp,
+            flingBehavior = PagerDefaults.flingBehavior(pager, snapPositionalThreshold = .2f)) { i ->
             data.servers.getOrNull(i)?.let { x -> Cover(x, states[x.id] ?: ServerState(), Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)), true) }
         }
     }

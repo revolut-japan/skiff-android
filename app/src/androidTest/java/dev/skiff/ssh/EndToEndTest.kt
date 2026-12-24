@@ -95,6 +95,8 @@ class EndToEndTest {
         // threshold alert
         Store.update { d -> d.copy(servers = d.servers.map { if (it.id == "a") it.copy(alert = AlertCfg(true, 99, 1, 99)) else it }) }
         until("alert") { ctx.getSystemService(NotificationManager::class.java).activeNotifications.any { it.tag == "a:mem" } }
+        // the heads-up banner lies over the first card for a few seconds
+        snap("alert-banner"); Thread.sleep(8000)
         tapTop("测试服务器"); tap { desc("更多操作") }; tap { text("告警设置") }; text("启用告警"); snap("alert"); ui.pressBack()
         tap { desc("实时监控") }; text("正在监控"); snap("live")
         ui.pressBack(); ui.pressBack(); text("我的服务器")
