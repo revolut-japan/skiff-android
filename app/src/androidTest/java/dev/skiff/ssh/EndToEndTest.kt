@@ -276,8 +276,12 @@ class EndToEndTest {
         // everything in the list under the cover can be reached by scrolling
         tap { ui.wait(Until.findObject(By.text("信息")), 5000) }; Thread.sleep(500); snap("large-live-facts")
         val from = ui.findObjects(By.text("终端")).minOf { it.visibleBounds.top } - 90
-        repeat(3) { ui.swipe(ui.displayWidth / 3, from, ui.displayWidth / 3, from - ui.displayHeight / 8, 20); Thread.sleep(500) }
-        assertTrue("last fact stays out of reach", ui.findObjects(By.textEndsWith(" ms")).any { it.visibleBounds.height() >= line * .95f })
+        fun last() = runCatching { ui.wait(Until.findObject(By.textEndsWith(" ms")), 1500)?.visibleBounds?.height() }.getOrNull() ?: 0
+        var tries = 0
+        while (last() < line * .95f) {
+            if (tries++ == 6) { snap("large-stuck"); fail("last fact stays out of reach, from y=$from: " + ui.findObjects(By.textContains("")).map { "${it.text} ${it.visibleBounds.toShortString()}" }) }
+            ui.swipe(ui.displayWidth / 3, from, ui.displayWidth / 3, from - ui.displayHeight / 8, 25)
+        }
         assertEquals("a", Nav.live)
         snap("large-live-end")
         ins.runOnMainSync { Nav.live = null; Nav.stack.clear(); Nav.tab = 2 }; Thread.sleep(500); snap("large-tools")
