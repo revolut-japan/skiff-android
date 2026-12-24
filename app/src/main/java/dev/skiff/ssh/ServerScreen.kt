@@ -86,15 +86,13 @@ fun ServerScreen(data: AppData, states: Map<String, ServerState>, page: Screen.D
     val ink by animateColorAsState(seas[pager.targetPage].ink, Motion.effects(), label = "ink")
     val sand by animateColorAsState(seas[pager.targetPage].sand, Motion.effects(), label = "sand")
     val hull = artColor(s.id)
-    // on wide screens the dock stays, so the page ends above it
-    val end = if (wide) bottomInset() + DOCK * LocalBar.current.value.coerceIn(0f, 1f) else 0.dp
     val shape = if (wide) RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp) else RoundedCornerShape(0.dp)
     BoxWithConstraints(Modifier.fillMaxSize().clip(shape).background(sand)) {
-        // beside the dock, and on a phone on its side, there is no room for a second bar
-        val low = wide || maxHeight < 480.dp
+        // on a phone on its side there is no room for a bar at the bottom
+        val low = maxHeight < 480.dp
         val off = st.status == Status.OFFLINE
-        Sky(seas, { pager.currentPage + pager.currentPageOffsetFraction }, live, topInset() + if (off) 220.dp else 148.dp, Modifier.fillMaxSize().padding(bottom = end), off)
-        Column(Modifier.fillMaxSize().padding(top = topInset(), bottom = end)) {
+        Sky(seas, { pager.currentPage + pager.currentPageOffsetFraction }, live, topInset() + if (off) 220.dp else 148.dp, Modifier.fillMaxSize(), off)
+        Column(Modifier.fillMaxSize().padding(top = topInset())) {
             CompositionLocalProvider(LocalContentColor provides ink) {
                 Header(data, states, s, st, low, ink) { Nav.push(Screen.Detail(it, pager.currentPage)) }
                 Readings(st, seas, hot, dark, ink, pager) { scope.launch { pager.animateScrollToPage(it) } }
@@ -103,7 +101,7 @@ fun ServerScreen(data: AppData, states: Map<String, ServerState>, page: Screen.D
             HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), key = { it }) { i ->
                 val sea = seas[i]
                 Submerged(sea) {
-                    SeaList(sea, live, rememberLazyListState(), 12.dp + if (low && !wide) bottomInset() else 0.dp, 28.dp + if (low && !wide) bottomInset() else 0.dp) {
+                    SeaList(sea, live, rememberLazyListState(), 12.dp + if (low) bottomInset() else 0.dp, 28.dp + if (low) bottomInset() else 0.dp) {
                         val m = st.metrics
                         val look = Look(sea, hull, dark, live)
                         when {

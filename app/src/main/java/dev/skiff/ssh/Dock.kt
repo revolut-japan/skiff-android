@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -53,11 +54,13 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
-// The bar at the bottom is a submarine cruising above the sea bed. Its portholes are the tabs, the one in use is lit, and the
-// bird follows along in a glass dome on top. The long window in the middle shows the server in focus, filled up to its load.
+// The bar at the bottom is a submarine floating above the sea bed, with the page visible all around it. Its portholes are the
+// tabs, the one in use is lit, and the bird follows along in a glass dome on top. The long window in the middle shows the server
+// in focus, filled up to its load.
 
-/** Room between the bottom inset and the end of a pane beside the submarine. */
-val DOCK = 88.dp
+/** Open water below the hull and beside it. */
+private val LIFT = 18.dp
+private val BESIDE = 8.dp
 private val HULL = 66.dp
 private val DOME = 19.dp
 /** Left of the hull for the propeller, right of it for the lamp. */
@@ -89,68 +92,86 @@ fun Dock(data: AppData, states: Map<String, ServerState>, t: State<Float>, modif
     val c = paint(sea)
     val glass = if (sea.night) lerp(sea.skyLow, Color.White, .18f) else lerp(sea.skyTop, Color.White, .35f)
     fun tab(i: Int) { Nav.stack.clear(); Nav.tab = i }
-    BoxWithConstraints(
-        // it dives with the bow down and comes back up
-        modifier.graphicsLayer { translationY = (1 - t.value) * (size.height + 60); rotationZ = (1 - t.value) * 5f; alpha = t.value.coerceIn(0f, 1f) }
-            .navigationBarsPadding().padding(bottom = 9.dp).widthIn(max = 580.dp).fillMaxWidth().height(HULL + DOME + 11.dp)
-    ) {
-        val goal = when (Nav.tab) { 1 -> maxWidth - BOW - PAD - HOLE * 1.5f - GAP; 2 -> maxWidth - BOW - PAD - HOLE / 2 - 3.dp; else -> STERN + PAD + HOLE / 2 + 3.dp }
-        val x by animateDpAsState(goal, Motion.slow(), label = "dome")
-        val clock = rememberClock(2600)
-        Canvas(Modifier.matchParentSize()) {
-            val d = density
-            val top = size.height - HULL.toPx()
-            val axis = size.height - HULL.toPx() / 2
-            val left = STERN.toPx()
-            // the propeller turns faster while the bird is on its way
-            val spin = 2 * PI * (clock.value + x.toPx() / (70 * d))
-            val hub = Offset(left - 15 * d, axis)
-            for (k in 0..3) {
-                val f = (clock.value + k / 4f) % 1f
-                drawCircle(Color.White, (1.6f + k % 2) * d, Offset(hub.x - 3 * d + 4 * d * sin(2 * PI * (f + k * .3)).toFloat(), axis - 10 * d - 48 * d * f), alpha = .6f * (1 - f), style = Stroke(1.2f * d))
+    val swell = rememberClock(5200)
+    fun bob() = sin(2 * PI * swell.value).toFloat()
+    BoxWithConstraints(modifier.navigationBarsPadding().widthIn(max = 596.dp).fillMaxWidth().padding(horizontal = BESIDE)) {
+        // the shadow on the sea bed is what makes it float: wider and darker as the hull comes down
+        Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(LIFT)) {
+            val k = t.value.coerceIn(0f, 1f)
+            val r = (size.width - (STERN + BOW).toPx()) * (.47f + .012f * bob())
+            val o = Offset((size.width + (STERN - BOW).toPx()) / 2, size.height - 1.dp.toPx())
+            if (k > 0f) withTransform({ scale(1f, 7.dp.toPx() / r, o) }) {
+                drawCircle(Brush.radialGradient(0f to Color.Black.copy(alpha = (.42f + .05f * bob()) * k), .6f to Color.Black.copy(alpha = .26f * k), 1f to Color.Transparent, center = o, radius = r), r, o)
             }
-            for (k in 0..1) {
-                val h = 18 * d * abs(cos(spin + k * PI / 2)).toFloat()
-                drawOval(if (k == 0) BRASS else DARK_BRASS, Offset(hub.x - 3 * d, axis - h), Size(6 * d, 2 * h))
-            }
-            drawPath(Path().apply { moveTo(left + 16 * d, axis - 19 * d); lineTo(left - 11 * d, axis - 4.5f * d); lineTo(left - 11 * d, axis + 4.5f * d); lineTo(left + 16 * d, axis + 19 * d); close() }, c.belly)
-            drawCircle(DARK_BRASS, 4 * d, hub)
-            // the lamp at the bow
-            val lamp = Offset(size.width - BOW.toPx(), axis)
-            drawCircle(Brush.radialGradient(listOf(BRASS.copy(alpha = .7f), BRASS.copy(alpha = 0f)), lamp, 18 * d), 18 * d, lamp)
-            drawCircle(BRASS, 6.5f * d, lamp)
-            // the dome, its lower part below deck
-            val o = Offset(x.toPx(), top - 5 * d)
-            val r = DOME.toPx()
-            drawCircle(glass, r, o)
-            val lean = ((goal - x).value * .14f).coerceIn(-18f, 18f)
-            withTransform({ rotate(lean, o); translate(o.x - 1.5f * d, o.y + 9 * d) }) { bird(.94f * d, sea.night) }
-            drawArc(Color.White, 200f, 50f, false, Offset(o.x - r + 4 * d, o.y - r + 4 * d), Size(2 * r - 8 * d, 2 * r - 8 * d), .75f, Stroke(2 * d, cap = StrokeCap.Round))
-            drawCircle(c.ring, r, o, style = Stroke(2.4f * d))
-            drawRoundRect(BRASS, Offset(o.x - r, top - 3 * d), Size(2 * r, 10 * d), CornerRadius(4 * d))
         }
-        CapType {
-            Row(
-                Modifier.align(Alignment.BottomCenter).padding(start = STERN, end = BOW).fillMaxWidth().height(HULL).shadow(7.dp, CircleShape).clip(CircleShape)
-                    // the gaps between the portholes must not let touches through to the page
-                    .pointerInput(Unit) {}
-                    .drawBehind {
-                        val d = density
-                        drawRect(Brush.verticalGradient(listOf(c.shine, c.hull), 0f, size.height * .6f))
-                        val y = size.height - 20 * d
-                        drawPath(Path().apply {
-                            moveTo(0f, y)
-                            var x0 = 0f
-                            while (x0 < size.width) { x0 += 4 * d; lineTo(x0, y + 1.6f * d * sin(2 * PI * x0 / (38 * d)).toFloat()) }
-                            lineTo(size.width, size.height); lineTo(0f, size.height); close()
-                        }, c.belly)
-                    }.padding(horizontal = PAD),
-                Arrangement.spacedBy(GAP)
-            ) {
-                Porthole(Icons.Default.Home, tr("首页", "Home"), Nav.tab == 0, c) { tab(0) }
-                Lookout(data, states, c, Modifier.weight(1f))
-                Porthole(Icons.Default.Terminal, tr("终端", "Terminal"), Nav.tab == 1, c) { tab(1) }
-                Porthole(Icons.Default.Handyman, tr("工具", "Tools"), Nav.tab == 2, c) { tab(2) }
+        // room for the long window, and for a second value in it
+        val width = maxWidth
+        val room = width - STERN - BOW - PAD * 2 - (HOLE + GAP) * 3
+        Box(
+            // it bobs in the swell, dives with the bow down and comes back up
+            Modifier.padding(bottom = LIFT).fillMaxWidth().height(HULL + DOME + 11.dp).graphicsLayer {
+                translationY = (1 - t.value) * (size.height + 70.dp.toPx()) + 1.8f * density * bob()
+                rotationZ = (1 - t.value) * 5f; alpha = t.value.coerceIn(0f, 1f)
+            }
+        ) {
+            val goal = when (Nav.tab) { 1 -> width - BOW - PAD - HOLE * 1.5f - GAP; 2 -> width - BOW - PAD - HOLE / 2 - 3.dp; else -> STERN + PAD + HOLE / 2 + 3.dp }
+            val x by animateDpAsState(goal, Motion.slow(), label = "dome")
+            val clock = rememberClock(2600)
+            Canvas(Modifier.matchParentSize()) {
+                val d = density
+                val top = size.height - HULL.toPx()
+                val axis = size.height - HULL.toPx() / 2
+                val left = STERN.toPx()
+                // the propeller turns faster while the bird is on its way
+                val spin = 2 * PI * (clock.value + x.toPx() / (70 * d))
+                val hub = Offset(left - 15 * d, axis)
+                for (k in 0..3) {
+                    val f = (clock.value + k / 4f) % 1f
+                    drawCircle(Color.White, (1.6f + k % 2) * d, Offset(hub.x - 3 * d + 4 * d * sin(2 * PI * (f + k * .3)).toFloat(), axis - 10 * d - 48 * d * f), alpha = .6f * (1 - f), style = Stroke(1.2f * d))
+                }
+                for (k in 0..1) {
+                    val h = 18 * d * abs(cos(spin + k * PI / 2)).toFloat()
+                    drawOval(if (k == 0) BRASS else DARK_BRASS, Offset(hub.x - 3 * d, axis - h), Size(6 * d, 2 * h))
+                }
+                drawPath(Path().apply { moveTo(left + 16 * d, axis - 19 * d); lineTo(left - 11 * d, axis - 4.5f * d); lineTo(left - 11 * d, axis + 4.5f * d); lineTo(left + 16 * d, axis + 19 * d); close() }, c.belly)
+                drawCircle(DARK_BRASS, 4 * d, hub)
+                // the lamp at the bow
+                val lamp = Offset(size.width - BOW.toPx(), axis)
+                drawCircle(Brush.radialGradient(listOf(BRASS.copy(alpha = .7f), BRASS.copy(alpha = 0f)), lamp, 18 * d), 18 * d, lamp)
+                drawCircle(BRASS, 6.5f * d, lamp)
+                // the dome, its lower part below deck
+                val o = Offset(x.toPx(), top - 5 * d)
+                val r = DOME.toPx()
+                drawCircle(glass, r, o)
+                val lean = ((goal - x).value * .14f).coerceIn(-18f, 18f)
+                withTransform({ rotate(lean, o); translate(o.x - 1.5f * d, o.y + 9 * d) }) { bird(.94f * d, sea.night) }
+                drawArc(Color.White, 200f, 50f, false, Offset(o.x - r + 4 * d, o.y - r + 4 * d), Size(2 * r - 8 * d, 2 * r - 8 * d), .75f, Stroke(2 * d, cap = StrokeCap.Round))
+                drawCircle(c.ring, r, o, style = Stroke(2.4f * d))
+                drawRoundRect(BRASS, Offset(o.x - r, top - 3 * d), Size(2 * r, 10 * d), CornerRadius(4 * d))
+            }
+            CapType {
+                Row(
+                    Modifier.align(Alignment.BottomCenter).padding(start = STERN, end = BOW).fillMaxWidth().height(HULL).shadow(16.dp, CircleShape).clip(CircleShape)
+                        // the gaps between the portholes must not let touches through to the page
+                        .pointerInput(Unit) {}
+                        .drawBehind {
+                            val d = density
+                            drawRect(Brush.verticalGradient(listOf(c.shine, c.hull), 0f, size.height * .6f))
+                            val y = size.height - 20 * d
+                            drawPath(Path().apply {
+                                moveTo(0f, y)
+                                var x0 = 0f
+                                while (x0 < size.width) { x0 += 4 * d; lineTo(x0, y + 1.6f * d * sin(2 * PI * x0 / (38 * d)).toFloat()) }
+                                lineTo(size.width, size.height); lineTo(0f, size.height); close()
+                            }, c.belly)
+                        }.border(1.2.dp, Color.White.copy(alpha = if (sea.night) .24f else .5f), CircleShape).padding(horizontal = PAD),
+                    Arrangement.spacedBy(GAP)
+                ) {
+                    Porthole(Icons.Default.Home, tr("首页", "Home"), Nav.tab == 0, c) { tab(0) }
+                    if (room >= 94.dp) Lookout(data, states, c, room >= 156.dp, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
+                    Porthole(Icons.Default.Terminal, tr("终端", "Terminal"), Nav.tab == 1, c) { tab(1) }
+                    Porthole(Icons.Default.Handyman, tr("工具", "Tools"), Nav.tab == 2, c) { tab(2) }
+                }
             }
         }
     }
@@ -192,9 +213,9 @@ private fun Porthole(icon: ImageVector, label: String, on: Boolean, c: Paint, on
     }
 }
 
-/** The long window: the server in focus as a tank filled up to its CPU load. Opens its page. */
+/** The long window: the server in focus as a tank filled up to its CPU load, and its memory if there is [room]. Opens its page. */
 @Composable
-private fun Lookout(data: AppData, states: Map<String, ServerState>, c: Paint, modifier: Modifier) {
+private fun Lookout(data: AppData, states: Map<String, ServerState>, c: Paint, room: Boolean, modifier: Modifier) {
     val s = Nav.focused(data, states)
     val cs = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
@@ -218,14 +239,14 @@ private fun Lookout(data: AppData, states: Map<String, ServerState>, c: Paint, m
         )
     ) {
         Row(
-            Modifier.padding(top = 5.dp).then(squeeze(src)).fillMaxWidth().height(GLASS).background(c.ring, CircleShape).padding(3.dp).clip(CircleShape).drawBehind { tank(fill, back, water) }.padding(horizontal = 12.dp),
-            Arrangement.spacedBy(6.dp), Alignment.CenterVertically
+            Modifier.padding(top = 5.dp).then(squeeze(src)).fillMaxWidth().height(GLASS).background(c.ring, CircleShape).padding(3.dp).clip(CircleShape).drawBehind { tank(fill, back, water) }.padding(horizontal = if (room) 12.dp else 6.dp),
+            if (room) Arrangement.spacedBy(6.dp) else Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), Alignment.CenterVertically
         ) {
             if (s == null) Text(tr("添加服务器", "Add a server"), Modifier.fillMaxWidth(), color = cs.onSurface, style = type.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             else {
                 if (off) Icon(Icons.Default.CloudOff, null, Modifier.size(17.dp), tint = cs.error)
                 Text(facts, color = cs.onSurface, style = type.labelLarge, maxLines = 1, softWrap = false)
-                Text(more, Modifier.weight(1f), color = cs.onSurface.copy(alpha = .85f), style = type.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End)
+                if (room) Text(more, Modifier.weight(1f), color = cs.onSurface.copy(alpha = .85f), style = type.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End)
             }
         }
         Spacer(Modifier.weight(1f))

@@ -30,15 +30,13 @@ object Chrome {
     }
 }
 
-/** 1 while the dock is on screen, 0 when it has left. */
-val LocalBar = staticCompositionLocalOf<State<Float>> { mutableFloatStateOf(0f) }
 val LocalWide = staticCompositionLocalOf { false }
 
 val screenInsets: WindowInsets @Composable get() = WindowInsets.systemBars.union(WindowInsets.displayCutout)
 @Composable fun topInset(): Dp = with(LocalDensity.current) { screenInsets.getTop(this).toDp() }
 @Composable fun bottomInset(): Dp = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
-/** Room that scrolling content leaves for the dock. */
-@Composable fun barSpace(): Dp = bottomInset() + 104.dp
+/** Room that a list leaves at its end, so that the last card can be scrolled clear of the dock floating above it. */
+@Composable fun barSpace(): Dp = bottomInset() + 150.dp
 
 fun summary(st: ServerState): String {
     val m = st.metrics

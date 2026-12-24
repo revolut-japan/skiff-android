@@ -345,6 +345,8 @@ class EndToEndTest {
         press(desc("设置"), 200); text("主题配色"); snap("tab-设置"); press(desc("首页"), 200); text("我的服务器"); Thread.sleep(800)
         tapTop("东京 · 主站"); desc("CPU 告警线"); Thread.sleep(600); snap("server")
         assertEquals("a", (Nav.stack.last() as Screen.Detail).id)
+        // beside an open page the dock floats over the list only
+        if (ui.displayWidth > 1500) assertTrue("the dock covers the page", desc("工具").visibleBounds.right <= desc("返回").visibleBounds.left)
         // reading the history with a finger must not turn the page
         val chart = (ui.wait(Until.findObject(By.descStartsWith("CPU 曲线")), 5000) ?: throw AssertionError("no chart")).visibleBounds
         hold(chart.left + chart.width() * .6f, chart.exactCenterY(), chart.left + chart.width() * .2f) {

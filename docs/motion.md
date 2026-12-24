@@ -18,6 +18,7 @@ The whole app is one sea: titles in the sky, scenes on the surface, content belo
 | 切换页面 Change tabs | 舷窗亮灯，企鹅坐着玻璃罩滑过去，螺旋桨加速 the porthole lights up, the bird rides over in its dome, the propeller speeds up |
 | 终端按键 Terminal keys | 按下的键变宽，相邻键让位 the pressed key widens, neighbours give way |
 | 连接、保存、开启 Connect, save, enable | 水面涟漪和水滴 rings and drops of water |
+| 底栏 Bottom bar | 潜水艇悬浮在页面上，随水波起伏，影子落在海床上 the submarine floats above the page, bobs and casts a shadow |
 | 上滑首页 Scroll home | 潜水艇下潜，回滑时浮上来 the submarine dives and comes back up |
 | 负载变化 Load changes | 水面升降，小船跟着浮沉，负载越高晃得越厉害 the water rises or falls and the skiff rides on it, rocking more under load |
 | 离线 Offline | 起雾，海面平静，船倾斜 fog, a flat sea and a listing boat |

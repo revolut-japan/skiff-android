@@ -101,9 +101,9 @@ fun Harbour(label: String, title: String, note: String, live: Boolean, sea: Sea,
     skiff(Offset(x, w.y + w.wave(x)), 4f * sin(2 * PI * w.t).toFloat(), w.t * 2, hull, sea.night)
 }) { Words(sea, label, title, note) }
 
-/** How far the sand reaches up from the bottom edge: just above the dock while that is there. */
+/** How far the sand reaches up from the bottom edge; it stays below the dock, which floats over the main pages. */
 @Composable
-private fun sand(back: Boolean): Dp = bottomInset() + 12.dp + if (back) 0.dp else 46.dp * LocalBar.current.value.coerceIn(0f, 1f)
+private fun sand(back: Boolean): Dp = bottomInset() + if (back) 12.dp else 5.dp
 
 /** A list whose first item holds the surface; everything after it lies under water and sinks into the sand. */
 @Composable
@@ -145,30 +145,27 @@ fun SeaPage(
     title: String, sea: Sea, back: Boolean, live: Boolean = true, actions: @Composable RowScope.() -> Unit = {}, fab: @Composable () -> Unit = {},
     state: LazyListState = rememberLazyListState(), stage: @Composable () -> Unit, content: LazyListScope.() -> Unit,
 ) {
-    // on wide screens the dock stays, so pages end above it
-    val end = if (back && LocalWide.current) bottomInset() + DOCK * LocalBar.current.value.coerceIn(0f, 1f) else 0.dp
-    Box(Modifier.fillMaxSize().then(if (back) Modifier.pane(sea) else Modifier.background(sea.sand)).padding(bottom = end)) {
+    Box(Modifier.fillMaxSize().then(if (back) Modifier.pane(sea) else Modifier.background(sea.sand))) {
         Sky(listOf(sea), { 0f }, live, topInset() + 40.dp, Modifier.fillMaxSize(), noon = .74f)
         Column(Modifier.fillMaxSize().padding(top = topInset()).windowInsetsPadding(WindowInsets.ime.only(WindowInsetsSides.Bottom))) {
             TitleRow(title, sea, back, actions)
             Submerged(sea) {
-                SeaList(sea, live, state, if (end > 0.dp) 12.dp else sand(back), if (back) bottomInset() + 104.dp else barSpace() + 40.dp) {
+                SeaList(sea, live, state, sand(back), if (back) bottomInset() + 104.dp else barSpace()) {
                     item("stage") { stage() }
                     content()
                 }
             }
         }
-        Submerged(sea) { Box(Modifier.align(Alignment.BottomEnd).padding(18.dp).padding(bottom = if (end > 0.dp) 0.dp else bottomInset())) { fab() } }
+        Submerged(sea) { Box(Modifier.align(Alignment.BottomEnd).padding(18.dp).padding(bottom = bottomInset())) { fab() } }
     }
 }
 
 /** A page around one tool or form: a strip of sea with the skiff, and the content on a sheet below. */
 @Composable
 fun Page(title: String, sea: Sea = themeSea(), hull: Color = Color(0xFFE4572E), actions: @Composable RowScope.() -> Unit = {}, content: @Composable BoxScope.() -> Unit) {
-    val end = if (LocalWide.current) bottomInset() + DOCK * LocalBar.current.value.coerceIn(0f, 1f) else 0.dp
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val high by animateDpAsState(if (typing) 18.dp else 78.dp, Motion.default(), label = "high")
-    Box(Modifier.fillMaxSize().pane(sea).padding(bottom = end)) {
+    Box(Modifier.fillMaxSize().pane(sea)) {
         Sky(listOf(sea), { 0f }, true, topInset() + 24.dp, Modifier.fillMaxSize(), noon = .55f)
         Column(Modifier.fillMaxSize().padding(top = topInset()).windowInsetsPadding(WindowInsets.ime.only(WindowInsetsSides.Bottom))) {
             TitleRow(title, sea, true, actions)
@@ -177,7 +174,7 @@ fun Page(title: String, sea: Sea = themeSea(), hull: Color = Color(0xFFE4572E), 
                 if (size.height > 60.dp.toPx()) skiff(Offset(x, w.y + w.wave(x)), 4f * sin(2 * PI * w.t).toFloat(), w.t * 2, hull, sea.night)
             })
             val clock = rememberClock(60_000)
-            val sand = if (end > 0.dp || typing) 12.dp else sand(true)
+            val sand = if (typing) 12.dp else sand(true)
             Box(Modifier.weight(1f).fillMaxWidth().drawBehind { depths(0f, clock.value, sea); dune(sand.toPx(), .7f, sea.sand) }) {
                 Submerged(sea) {
                     Surface(Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = sand + 6.dp).fillMaxWidth(), RoundedCornerShape(28.dp), card(), MaterialTheme.colorScheme.onSurface) { Box(content = content) }

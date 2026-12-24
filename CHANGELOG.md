@@ -1,5 +1,13 @@
 # 更新日志 Changelog
 
+## 1.3.1 — 2026-12-24
+
+悬浮底栏 A floating bottom bar
+
+- **底栏悬浮在页面上**：潜水艇离开海床，四周都能看到页面内容，艇身随水波轻轻起伏，影子落在海床上 the submarine floats above the sea bed with the page visible all around it, bobs in the swell and casts a shadow
+- **折叠屏和平板**：打开双栏时，底栏只悬浮在左侧列表上，右侧页面用满整个高度；服务器页在右侧也有“终端”和“Docker”大按钮 beside an open page the bar floats over the list only, so the page gets the full height and its own Terminal and Docker buttons
+- 屏幕较窄时，底栏长窗只显示 CPU，不再出现被截断的内存读数 on narrow screens the long window shows the CPU only instead of a cut off second value
+
 ## 1.3.0 — 2026-12-24
 
 全新界面：每一页都是同一片海 A new look: every page is a place on the same sea

@@ -164,12 +164,14 @@ private fun Root(data: AppData) {
     val inShell = Nav.tab == 1 && Sessions.current != null
     val show = Chrome.visible && !typing && !inShell && (page == null || wide)
     val bar = animateFloatAsState(if (show) 1f else 0f, if (show) Motion.default() else Motion.effects(), label = "bar")
-    CompositionLocalProvider(LocalBar provides bar, LocalWide provides wide) {
-        Box(Modifier.fillMaxSize().background(themeSea().sand).nestedScroll(Chrome.scroll)) {
+    CompositionLocalProvider(LocalWide provides wide) {
+        Box(Modifier.fillMaxSize().background(themeSea().sand)) {
             Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets.only(WindowInsetsSides.Horizontal))) {
-                if (wide) Panes(page) { s -> if (s == null) Tabs(data, states) else PageOf(data, states, s) }
-                else Pages(page, { s -> if (s == null) Tabs(data, states) else PageOf(data, states, s) })
-                Dock(data, states, bar, Modifier.align(Alignment.BottomCenter))
+                if (wide) Panes(page, { Dock(data, states, bar) }) { s -> if (s == null) Tabs(data, states) else PageOf(data, states, s) }
+                else {
+                    Box(Modifier.fillMaxSize().nestedScroll(Chrome.scroll)) { Pages(page, { s -> if (s == null) Tabs(data, states) else PageOf(data, states, s) }) }
+                    Dock(data, states, bar, Modifier.align(Alignment.BottomCenter))
+                }
             }
             Nav.alertFor?.let { id -> data.servers.find { it.id == id }?.let { AlertDialogFor(it) { Nav.alertFor = null } } }
             Nav.deleting?.let { id -> data.servers.find { it.id == id }?.let { DeleteServer(data, it) { Nav.deleting = null } } }
@@ -192,21 +194,24 @@ private fun Pages(page: Screen?, content: @Composable (Screen?) -> Unit) {
     }
 }
 
-/** List and detail side by side; the handle between them can be dragged. */
+/** List and detail side by side; the handle between them can be dragged. The [dock] floats over the list and leaves the detail alone. */
 @Composable
-private fun Panes(page: Screen?, content: @Composable (Screen?) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
+private fun Panes(page: Screen?, dock: @Composable () -> Unit, content: @Composable (Screen?) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
     var split by rememberSaveable { mutableFloatStateOf(.46f) }
     var dragging by remember { mutableStateOf(false) }
     val full = constraints.maxWidth.toFloat()
     val total = maxWidth
-    val f by animateFloatAsState(if (page != null) split else 1f, if (dragging) snap() else Motion.default(), label = "split")
+    // never narrower than the dock
+    val least = (250.dp / total).coerceIn(.34f, .5f)
+    val f by animateFloatAsState(if (page != null) split.coerceAtLeast(least) else 1f, if (dragging) snap() else Motion.default(), label = "split")
     val left = f.coerceIn(.2f, 1f)
-    Box(Modifier.fillMaxHeight().width(total * left).clip(RoundedCornerShape(topEnd = 28.dp * ((1 - left) * 4).coerceAtMost(1f), bottomEnd = 28.dp * ((1 - left) * 4).coerceAtMost(1f)))) { content(null) }
-    if (left < .995f || page != null) Box(Modifier.fillMaxHeight().offset(x = total * left).width(total * (1 - split)).clipToBounds()) {
+    Box(Modifier.fillMaxHeight().width(total * left).clip(RoundedCornerShape(topEnd = 28.dp * ((1 - left) * 4).coerceAtMost(1f), bottomEnd = 28.dp * ((1 - left) * 4).coerceAtMost(1f))).nestedScroll(Chrome.scroll)) { content(null) }
+    Box(Modifier.fillMaxHeight().width(total * left), Alignment.BottomCenter) { dock() }
+    if (left < .995f || page != null) Box(Modifier.fillMaxHeight().offset(x = total * left).width(total * (1 - split.coerceAtLeast(least))).clipToBounds()) {
         Pages(page) { s -> if (s != null) Box(Modifier.fillMaxSize().padding(start = 14.dp)) { content(s) } }
         val grow by animateDpAsState(if (dragging) 64.dp else 44.dp, Motion.fast(), label = "grow")
         Box(
-            Modifier.align(Alignment.CenterStart).width(18.dp).fillMaxHeight().draggable(rememberDraggableState { split = (split + it / full).coerceIn(.34f, .62f) }, Orientation.Horizontal,
+            Modifier.align(Alignment.CenterStart).width(18.dp).fillMaxHeight().draggable(rememberDraggableState { split = (split + it / full).coerceIn(least, .62f) }, Orientation.Horizontal,
                 onDragStarted = { dragging = true }, onDragStopped = { dragging = false }), Alignment.Center
         ) { Box(Modifier.size(if (dragging) 6.dp else 4.dp, grow.coerceAtLeast(20.dp)).background(Color.White.copy(alpha = .7f), CircleShape)) }
     }
