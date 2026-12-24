@@ -101,7 +101,7 @@ fun Harbour(label: String, title: String, note: String, live: Boolean, sea: Sea,
     skiff(Offset(x, w.y + w.wave(x)), 4f * sin(2 * PI * w.t).toFloat(), w.t * 2, hull, sea.night)
 }) { Words(sea, label, title, note) }
 
-/** How far the sand reaches up from the bottom edge: just above the floating bar while that is there. */
+/** How far the sand reaches up from the bottom edge: just above the dock while that is there. */
 @Composable
 private fun sand(back: Boolean): Dp = bottomInset() + 12.dp + if (back) 0.dp else 46.dp * LocalBar.current.value.coerceIn(0f, 1f)
 
@@ -145,7 +145,7 @@ fun SeaPage(
     title: String, sea: Sea, back: Boolean, live: Boolean = true, actions: @Composable RowScope.() -> Unit = {}, fab: @Composable () -> Unit = {},
     state: LazyListState = rememberLazyListState(), stage: @Composable () -> Unit, content: LazyListScope.() -> Unit,
 ) {
-    // on wide screens the floating bar stays, so pages end above it
+    // on wide screens the dock stays, so pages end above it
     val end = if (back && LocalWide.current) bottomInset() + DOCK * LocalBar.current.value.coerceIn(0f, 1f) else 0.dp
     Box(Modifier.fillMaxSize().then(if (back) Modifier.pane(sea) else Modifier.background(sea.sand)).padding(bottom = end)) {
         Sky(listOf(sea), { 0f }, live, topInset() + 40.dp, Modifier.fillMaxSize(), noon = .74f)

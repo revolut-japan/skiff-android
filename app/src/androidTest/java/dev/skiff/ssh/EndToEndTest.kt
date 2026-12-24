@@ -54,6 +54,15 @@ class EndToEndTest {
     }
     /** One of the five readings on top of a server's page. */
     private fun tapReading(t: String) { ui.wait(Until.findObject(By.text(t)), 5000); tap { ui.findObjects(By.text(t)).minByOrNull { it.visibleBounds.top } ?: text(t) }; Thread.sleep(900) }
+    /** Slides a finger sideways and keeps it down while [then] looks at the screen. */
+    private fun hold(from: Float, y: Float, to: Float, then: () -> Unit) {
+        val start = android.os.SystemClock.uptimeMillis()
+        fun send(action: Int, x: Float) = android.view.MotionEvent.obtain(start, android.os.SystemClock.uptimeMillis(), action, x, y, 0).let {
+            it.source = android.view.InputDevice.SOURCE_TOUCHSCREEN; ins.uiAutomation.injectInputEvent(it, true); it.recycle()
+        }
+        send(android.view.MotionEvent.ACTION_DOWN, from)
+        try { for (i in 1..24) { Thread.sleep(16); send(android.view.MotionEvent.ACTION_MOVE, from + (to - from) * i / 24) }; then() } finally { send(android.view.MotionEvent.ACTION_UP, to) }
+    }
     private fun swipeUp() { ui.swipe(ui.displayWidth * 3 / 4, ui.displayHeight * 7 / 10, ui.displayWidth * 3 / 4, ui.displayHeight * 3 / 10, 20); Thread.sleep(700) }
     private fun screen() = Sessions.current!!.term.let { t -> synchronized(t) { (0 until t.totalLines).joinToString("\n") { t.line(it)!!.text() } } }
 
@@ -338,9 +347,10 @@ class EndToEndTest {
         assertEquals("a", (Nav.stack.last() as Screen.Detail).id)
         // reading the history with a finger must not turn the page
         val chart = (ui.wait(Until.findObject(By.descStartsWith("CPU 曲线")), 5000) ?: throw AssertionError("no chart")).visibleBounds
-        ui.swipe(chart.left + chart.width() * 6 / 10, chart.centerY(), chart.left + chart.width() / 5, chart.centerY(), 60)
-        // "12:34:56  ·  40 秒前"
-        find(By.text(java.util.regex.Pattern.compile("\\d\\d:\\d\\d:\\d\\d .*前")), 4000) ?: run { snap("missing"); throw AssertionError("no reading under the finger") }; snap("reading")
+        hold(chart.left + chart.width() * .6f, chart.exactCenterY(), chart.left + chart.width() * .2f) {
+            // "12:34:56  ·  40 秒前"
+            find(By.text(java.util.regex.Pattern.compile("\\d\\d:\\d\\d:\\d\\d .*前")), 10_000) ?: run { snap("missing"); throw AssertionError("no reading under the finger") }; snap("reading")
+        }
         desc("CPU 告警线").visibleBounds.let { r -> ui.swipe(r.centerX(), r.centerY(), r.centerX(), r.centerY() + r.height() * 3 / 2, 60) }
         until("flood mark") { Store.now.servers.first { it.id == "a" }.alert.let { it.enabled && it.cpu in 25..65 } }
         snap("flood-mark")

@@ -86,11 +86,11 @@ fun ServerScreen(data: AppData, states: Map<String, ServerState>, page: Screen.D
     val ink by animateColorAsState(seas[pager.targetPage].ink, Motion.effects(), label = "ink")
     val sand by animateColorAsState(seas[pager.targetPage].sand, Motion.effects(), label = "sand")
     val hull = artColor(s.id)
-    // on wide screens the floating bar stays, so the page ends above it
+    // on wide screens the dock stays, so the page ends above it
     val end = if (wide) bottomInset() + DOCK * LocalBar.current.value.coerceIn(0f, 1f) else 0.dp
     val shape = if (wide) RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp) else RoundedCornerShape(0.dp)
     BoxWithConstraints(Modifier.fillMaxSize().clip(shape).background(sand)) {
-        // beside the floating bar, and on a phone on its side, there is no room for a second bar
+        // beside the dock, and on a phone on its side, there is no room for a second bar
         val low = wide || maxHeight < 480.dp
         val off = st.status == Status.OFFLINE
         Sky(seas, { pager.currentPage + pager.currentPageOffsetFraction }, live, topInset() + if (off) 220.dp else 148.dp, Modifier.fillMaxSize().padding(bottom = end), off)

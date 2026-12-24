@@ -79,7 +79,8 @@ private fun paint(sea: Sea): Paint {
     val mid by animateColorAsState(sea.mid, Motion.effects(), label = "mid")
     val deep by animateColorAsState(sea.deep, Motion.effects(), label = "deep")
     return if (sea.night) Paint(lerp(mid, Color.Black, .12f), lerp(mid, Color.White, .16f), lerp(mid, Color.Black, .5f), lerp(mid, Color.White, .42f), lerp(deep, Color.Black, .1f), lerp(deep, Color.Black, .5f))
-    else Paint(lerp(Color.White, surface, .16f), Color.White, mid, lerp(Color.White, surface, .55f), mid, deep)
+    // bright enough to stand out from white cards and from deep water
+    else Paint(surface, lerp(surface, Color.White, .4f), mid, lerp(Color.White, surface, .2f), lerp(mid, deep, .6f), deep)
 }
 
 @Composable
@@ -91,9 +92,9 @@ fun Dock(data: AppData, states: Map<String, ServerState>, t: State<Float>, modif
     BoxWithConstraints(
         // it dives with the bow down and comes back up
         modifier.graphicsLayer { translationY = (1 - t.value) * (size.height + 60); rotationZ = (1 - t.value) * 5f; alpha = t.value.coerceIn(0f, 1f) }
-            .navigationBarsPadding().padding(bottom = 9.dp).widthIn(max = 580.dp).fillMaxWidth().height(HULL + DOME + 5.dp)
+            .navigationBarsPadding().padding(bottom = 9.dp).widthIn(max = 580.dp).fillMaxWidth().height(HULL + DOME + 11.dp)
     ) {
-        val goal = when (Nav.tab) { 1 -> maxWidth - BOW - PAD - HOLE * 1.5f - GAP; 2 -> maxWidth - BOW - PAD - HOLE / 2; else -> STERN + PAD + HOLE / 2 }
+        val goal = when (Nav.tab) { 1 -> maxWidth - BOW - PAD - HOLE * 1.5f - GAP; 2 -> maxWidth - BOW - PAD - HOLE / 2 - 3.dp; else -> STERN + PAD + HOLE / 2 + 3.dp }
         val x by animateDpAsState(goal, Motion.slow(), label = "dome")
         val clock = rememberClock(2600)
         Canvas(Modifier.matchParentSize()) {
@@ -118,15 +119,15 @@ fun Dock(data: AppData, states: Map<String, ServerState>, t: State<Float>, modif
             val lamp = Offset(size.width - BOW.toPx(), axis)
             drawCircle(Brush.radialGradient(listOf(BRASS.copy(alpha = .7f), BRASS.copy(alpha = 0f)), lamp, 18 * d), 18 * d, lamp)
             drawCircle(BRASS, 6.5f * d, lamp)
-            // the dome, half of it below deck
-            val o = Offset(x.toPx(), top + 3 * d)
+            // the dome, its lower part below deck
+            val o = Offset(x.toPx(), top - 5 * d)
             val r = DOME.toPx()
             drawCircle(glass, r, o)
             val lean = ((goal - x).value * .14f).coerceIn(-18f, 18f)
-            withTransform({ rotate(lean, o); translate(o.x, o.y + 2 * d) }) { bird(.78f * d, sea.night) }
+            withTransform({ rotate(lean, o); translate(o.x - 1.5f * d, o.y + 9 * d) }) { bird(.94f * d, sea.night) }
             drawArc(Color.White, 200f, 50f, false, Offset(o.x - r + 4 * d, o.y - r + 4 * d), Size(2 * r - 8 * d, 2 * r - 8 * d), .75f, Stroke(2 * d, cap = StrokeCap.Round))
             drawCircle(c.ring, r, o, style = Stroke(2.4f * d))
-            drawRoundRect(BRASS, Offset(o.x - r - 3 * d, top - 3 * d), Size(2 * r + 6 * d, 9 * d), CornerRadius(4 * d))
+            drawRoundRect(BRASS, Offset(o.x - r, top - 3 * d), Size(2 * r, 10 * d), CornerRadius(4 * d))
         }
         CapType {
             Row(

@@ -68,7 +68,7 @@ object Nav {
     /** 0 home, 1 terminal, 2 tools, 3 settings */
     var tab by mutableIntStateOf(0)
     val stack = mutableStateListOf<Screen>()
-    /** Server shown in the floating bar. */
+    /** Server shown in the dock. */
     var focus by mutableStateOf<String?>(null)
     var alertFor by mutableStateOf<String?>(null)
     var deleting by mutableStateOf<String?>(null)
