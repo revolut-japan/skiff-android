@@ -5,12 +5,16 @@
 修复 Fixed
 
 - 首页“动态”卡片最后一行（CPU、内存、磁盘）被切掉一半：卡片高度原来是固定的，系统字体稍大或字形较高时放不下，现在随文字撑开
+- “正在监控”页的进程、信息、网络列表显示不全：原来不能滚动，超出部分看不到。现在可以上下滑动，边缘渐隐并带滚动条，长内容自动换行，文字也加深了
+- CPU 告警线的数字压在色块边缘看不清，现在始终完整落在色块内或色块上方
+- 详情页上滑后的“系统”卡片补全信息：地区、网络归属、可用性、容器、连接数和可更新数
+- 从详情列表打开“正在监控”时，状态栏的时间和图标在浅色背景上看不见
 - 同类隐患一并处理：在线数量条、第二和第三张动态卡片、命令卡片、各页标题栏改为随文字增高；悬浮底栏和详情页页头限制字体放大倍数，避免文字溢出
 - 详情页的系统信息过长时以省略号结尾，不再被底栏盖住
 
-The last line of the home cards was cut in half with larger or taller system fonts. Cards, headings and title bars now grow with their text; the floating bar and the server page header limit how far type can scale.
+The last line of the home cards was cut in half with larger or taller system fonts. The lists on the live view could not be scrolled, so longer ones were never fully visible. Cards, headings and title bars now grow with their text; the floating bar and the server page header limit how far type can scale.
 
-测试 Tests: 新增大字体（1.3 倍）自动测试，检查首页文字是否完整显示。
+测试 Tests: 新增大字体（1.3 倍）自动测试，检查首页文字是否完整显示、“正在监控”的列表能否滑到最后一行。
 
 ## 1.2.0 — 2026-12-24
 

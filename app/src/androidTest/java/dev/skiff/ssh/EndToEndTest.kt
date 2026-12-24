@@ -273,6 +273,13 @@ class EndToEndTest {
         ins.runOnMainSync { Nav.push(Screen.Detail("a")) }; desc("切换视图"); snap("large-detail")
         swipeUp(); text("运行时间"); snap("large-list")
         ins.runOnMainSync { Nav.live = "a" }; text("正在监控"); snap("large-live")
+        // everything in the list under the cover can be reached by scrolling
+        tap { ui.wait(Until.findObject(By.text("信息")), 5000) }; Thread.sleep(500); snap("large-live-facts")
+        val from = ui.findObjects(By.text("终端")).minOf { it.visibleBounds.top } - 90
+        repeat(3) { ui.swipe(ui.displayWidth / 3, from, ui.displayWidth / 3, from - ui.displayHeight / 8, 20); Thread.sleep(500) }
+        assertTrue("last fact stays out of reach", ui.findObjects(By.textEndsWith(" ms")).any { it.visibleBounds.height() >= line * .95f })
+        assertEquals("a", Nav.live)
+        snap("large-live-end")
         ins.runOnMainSync { Nav.live = null; Nav.stack.clear(); Nav.tab = 2 }; Thread.sleep(500); snap("large-tools")
         ins.runOnMainSync { Nav.tab = 3 }; Thread.sleep(500); snap("large-settings")
         ins.runOnMainSync { Nav.tab = 0; Nav.push(Screen.Edit("a")) }; Thread.sleep(500); snap("large-form")

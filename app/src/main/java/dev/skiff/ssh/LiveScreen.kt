@@ -4,6 +4,7 @@ import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -151,7 +153,12 @@ private fun ThresholdSlider(s: Server, modifier: Modifier, glow: (Offset?) -> Un
             }
     ) {
         Canvas(Modifier.fillMaxSize()) { val h = size.height * f.coerceIn(0f, 1f); drawRoundRect(cs.primary, Offset(0f, size.height - h), Size(size.width, h), CornerRadius(size.width / 2)) }
-        if (value != null) Text("$value", Modifier.align(Alignment.TopCenter).padding(top = 12.dp), color = if (f > .9f) cs.onPrimary else cs.primary, style = MaterialTheme.typography.titleMedium)
+        // the number stands above the filling, or inside it once there is no room left above
+        if (value != null) BoxWithConstraints(Modifier.fillMaxSize()) {
+            val top = maxHeight * (1 - f.coerceIn(0f, 1f))
+            val inside = top < 40.dp
+            CapType { Text("$value", Modifier.align(Alignment.TopCenter).offset(y = if (inside) top + 10.dp else 12.dp), color = if (inside) cs.onPrimary else cs.primary, style = MaterialTheme.typography.titleMedium) }
+        }
     }
 }
 
@@ -206,16 +213,18 @@ private fun Live(data: AppData, states: Map<String, ServerState>, s: Server, ris
         Column(m.clipToBounds()) {
             WordTabs(listOf(tr("进程", "Processes"), tr("信息", "Facts"), tr("网络", "Network")), tab) { tab = it }
             val lines = when (tab) {
-                0 -> st.metrics?.procs.orEmpty().take(9).map { "${it.name}   ${it.cpu}%" }
+                0 -> st.metrics?.procs.orEmpty().map { "${it.name}   ${it.cpu}%" }
                 1 -> facts(st, data.settings.badges)
                 else -> st.metrics?.nics.orEmpty().map { "${it.name}   ↓ ${bytes(it.rxRate)}/s   ↑ ${bytes(it.txRate)}/s" }
             }.ifEmpty { listOf(st.error ?: tr("正在读取…", "Reading…")) }
+            val scroll = remember(s.id, tab) { ScrollState(0) }
             Column(
-                Modifier.weight(1f).fillMaxWidth().padding(start = 6.dp, top = 4.dp).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .clipToBounds().fadeBottom(), Arrangement.spacedBy(9.dp)
+                // while everything fits, a drag that starts here still pulls the whole page down
+                Modifier.weight(1f).fillMaxWidth().padding(top = 4.dp).scrollEdges(scroll, cs.primary).verticalScroll(scroll, enabled = scroll.maxValue > 0)
+                    .padding(start = 6.dp, end = 14.dp, bottom = 10.dp), Arrangement.spacedBy(9.dp)
             ) {
                 lines.forEachIndexed { i, t ->
-                    Text(t, style = if (i == 0) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall, color = if (i == 0) cs.primary else cs.primary.copy(alpha = .55f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(t, style = if (i == 0) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall, color = if (i == 0) cs.primary else cs.primary.copy(alpha = .75f))
                 }
             }
         }
@@ -272,8 +281,17 @@ private fun Live(data: AppData, states: Map<String, ServerState>, s: Server, ris
     }
 }
 
-/** Lets the last lines fade away; needs an offscreen layer around it. */
-private fun Modifier.fadeBottom() = drawWithContent {
+/** Fades the edges behind which there is more to scroll to, and shows a thin thumb beside the text. */
+private fun Modifier.scrollEdges(scroll: ScrollState, thumb: Color) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.clipToBounds().drawWithContent {
     drawContent()
-    drawRect(Brush.verticalGradient(0f to Color.Black, .62f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+    val max = scroll.maxValue
+    if (max <= 0 || max == Int.MAX_VALUE) return@drawWithContent
+    val fade = 28.dp.toPx().coerceAtMost(size.height / 3)
+    val up = (scroll.value / fade).coerceIn(0f, 1f)
+    val down = ((max - scroll.value) / fade).coerceIn(0f, 1f)
+    drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 1 - up), Color.Black), 0f, fade), size = Size(size.width, fade), blendMode = BlendMode.DstIn)
+    drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Black.copy(alpha = 1 - down)), size.height - fade, size.height), Offset(0f, size.height - fade), Size(size.width, fade), blendMode = BlendMode.DstIn)
+    val w = 3.dp.toPx()
+    val h = (size.height * size.height / (size.height + max)).coerceAtLeast(24.dp.toPx())
+    drawRoundRect(thumb.copy(alpha = .4f), Offset(size.width - w, (size.height - h) * scroll.value / max), Size(w, h), CornerRadius(w / 2))
 }

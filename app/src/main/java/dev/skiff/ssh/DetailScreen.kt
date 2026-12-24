@@ -106,9 +106,10 @@ fun DetailScreen(data: AppData, states: Map<String, ServerState>, id: String) {
     val dark = isDark(data.settings)
     val view = LocalView.current
     val window = (LocalContext.current as? Activity)?.window
-    if (!wide && window != null) DisposableEffect(list, dark) {
+    val covered = Nav.live != null
+    if (!wide && window != null) DisposableEffect(list, dark, covered) {
         val c = WindowCompat.getInsetsController(window, view)
-        c.isAppearanceLightStatusBars = !dark && !list
+        c.isAppearanceLightStatusBars = !dark && (!list || covered)
         onDispose { c.isAppearanceLightStatusBars = !dark }
     }
 
@@ -159,6 +160,15 @@ fun DetailScreen(data: AppData, states: Map<String, ServerState>, id: String) {
                     item { Gap() ; Section(tr("系统", "System")) {
                         KV(tr("地址", "Address"), "${s.user}@${s.host}:${s.port}")
                         st.info?.let { i -> KV(tr("系统", "OS"), i.os); KV(tr("内核", "Kernel"), "${i.kernel} · ${i.arch}"); KV(tr("处理器", "CPU"), "${i.cpuModel} × ${i.cores}") }
+                        // the cover shows these in one breath and may run out of room; here they are complete
+                        st.exit?.let { x ->
+                            if (x.country.isNotBlank()) KV(tr("地区", "Region"), "${flag(x.country)} ${x.country}")
+                            if (x.org.isNotBlank()) KV(tr("网络归属", "Network"), x.org)
+                            x.unlock.filterValues { it != null }.takeIf { it.isNotEmpty() }?.let { u -> KV(tr("可用性", "Access"), u.entries.joinToString("   ") { (n, ok) -> "$n ${if (ok == true) "✓" else "✗"}" }) }
+                        }
+                        st.info?.docker?.let { KV(tr("容器", "Containers"), "$it") }
+                        st.info?.conns?.let { KV(tr("连接数", "Connections"), "$it") }
+                        st.info?.updates?.let { KV(tr("可更新", "Updates"), "$it") }
                     } }
                     if (m.procs.isNotEmpty()) item {
                         Gap()
