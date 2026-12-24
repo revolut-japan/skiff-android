@@ -142,7 +142,7 @@ fun summary(st: ServerState): String {
     }
 }
 
-/** The server in focus, filled up to its CPU load; opens the live view. */
+/** The server in focus, filled up to its CPU load; opens its page. */
 @Composable
 private fun NowPill(data: AppData, states: Map<String, ServerState>, strong: Color, modifier: Modifier) {
     val s = Nav.focused(data, states)
@@ -161,7 +161,7 @@ private fun NowPill(data: AppData, states: Map<String, ServerState>, strong: Col
     val ink = cs.primary.copy(alpha = .28f)
     Row(
         modifier.fillMaxHeight().clip(shape).background(strong).drawBehind { drawRect(ink, size = Size(size.width * fill.coerceIn(0f, 1f), size.height)) }
-            .clickable(src, ripple()) { Nav.live = s.id }.semantics { contentDescription = tr("正在监控", "Now monitoring") }.padding(start = 6.dp, end = 4.dp),
+            .clickable(src, ripple()) { Nav.push(Screen.Detail(s.id)) }.semantics { contentDescription = tr("当前服务器", "Current server") }.padding(start = 6.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Cover(s, st, Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)))
@@ -172,50 +172,20 @@ private fun NowPill(data: AppData, states: Map<String, ServerState>, strong: Col
     }
 }
 
-/** Actions of the page that is open, docked into the bar like a split button. */
 @Composable
-private fun RowScope.ContextGroup(s: Server, grow: Boolean) {
-    val cs = MaterialTheme.colorScheme
-    val accent = accents()
-    var menu by remember { mutableStateOf(false) }
-    val a = remember { MutableInteractionSource() }
-    val b = remember { MutableInteractionSource() }
-    val view = LocalView.current
-    val ra by animateDpAsState(if (held(a)) 14.dp else 5.dp, Motion.fast(), label = "ra")
-    val rb by animateDpAsState(if (held(b) || menu) 22.dp else 5.dp, Motion.fast(), label = "rb")
-    val spin by animateFloatAsState(if (menu) 180f else 0f, Motion.fast(), label = "spin")
-    val ink = accent.plum.ink()
-    Row((if (grow) Modifier.weight(1f) else Modifier).fillMaxHeight(), Arrangement.spacedBy(2.dp)) {
-        Row(
-            (if (grow) Modifier.weight(1f) else Modifier).fillMaxHeight().clip(RoundedCornerShape(24.dp, max(ra, 0.dp), max(ra, 0.dp), 24.dp)).background(accent.plum)
-                .clickable(a, ripple()) { view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); Nav.terminal(s) }.semantics { contentDescription = tr("打开终端", "Open terminal") }.padding(horizontal = 18.dp),
-            Arrangement.Center, Alignment.CenterVertically
-        ) {
-            Icon(Icons.Default.Terminal, null, Modifier.size(20.dp), tint = ink)
-            Text(tr("终端", "Terminal"), Modifier.padding(start = 8.dp), color = ink, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-        }
-        Box(
-            Modifier.width(44.dp).fillMaxHeight().clip(RoundedCornerShape(max(rb, 0.dp), 24.dp, 24.dp, max(rb, 0.dp))).background(accent.plum).clickable(b, ripple()) { menu = true }
-                .semantics { contentDescription = tr("更多操作", "More actions") }, Alignment.Center
-        ) {
-            Icon(Icons.Default.ExpandMore, null, Modifier.graphicsLayer { rotationZ = spin }, tint = ink)
-            ServerMenu(s, menu, terminal = false) { menu = false }
-        }
-    }
-    SpringIconButton({ Monitor.retry(s.id) }, spin = 360f) { Icon(Icons.Default.Refresh, tr("重新连接", "Reconnect"), tint = cs.onPrimaryContainer) }
-}
-
-@Composable
-fun ServerMenu(s: Server, open: Boolean, terminal: Boolean = true, dismiss: () -> Unit) {
+fun ServerMenu(s: Server, open: Boolean, inPage: Boolean = false, dismiss: () -> Unit) {
     @Composable
     fun row(icon: ImageVector, t: String, danger: Boolean = false, f: () -> Unit) {
         val c = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
         DropdownMenuItem({ Text(t, color = c) }, { dismiss(); f() }, leadingIcon = { Icon(icon, null, tint = c) })
     }
     DropdownMenu(open, dismiss, shape = RoundedCornerShape(22.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        if (terminal) row(Icons.Default.Terminal, tr("打开终端", "Open terminal")) { Nav.terminal(s) }
-        row(Icons.Default.ViewInAr, "Docker") { Nav.push(Screen.Docker(s.id)) }
-        row(Icons.Default.MonitorHeart, tr("实时监控", "Live view")) { Nav.live = s.id }
+        // the page of a server has its own buttons for these two
+        if (!inPage) {
+            row(Icons.Default.Terminal, tr("打开终端", "Open terminal")) { Nav.terminal(s) }
+            row(Icons.Default.ViewInAr, "Docker") { Nav.push(Screen.Docker(s.id)) }
+        }
+        row(Icons.Default.Refresh, tr("重新连接", "Reconnect")) { Monitor.retry(s.id) }
         row(Icons.Default.Notifications, tr("告警设置", "Alert settings")) { Nav.alertFor = s.id }
         row(Icons.Default.Edit, tr("编辑", "Edit")) { Nav.push(Screen.Edit(s.id)) }
         row(Icons.Default.Delete, tr("删除", "Delete"), true) { Nav.deleting = s.id }
@@ -225,23 +195,18 @@ fun ServerMenu(s: Server, open: Boolean, terminal: Boolean = true, dismiss: () -
 @Composable
 fun FloatingBar(data: AppData, states: Map<String, ServerState>, t: State<Float>, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
-    val wide = LocalWide.current
-    val detail = (Nav.stack.lastOrNull() as? Screen.Detail)?.let { d -> data.servers.find { it.id == d.id } }
     val strong = lerp(cs.primaryContainer, cs.primary, .26f)
     fun tab(i: Int) { Nav.stack.clear(); Nav.tab = i }
     Surface(
         modifier.graphicsLayer { translationY = (1 - t.value) * (size.height + 60); alpha = t.value.coerceIn(0f, 1f) }
-            .navigationBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp).widthIn(max = if (detail != null) 720.dp else 560.dp).fillMaxWidth(),
+            .navigationBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp).widthIn(max = 560.dp).fillMaxWidth(),
         CircleShape, cs.primaryContainer.copy(alpha = .95f)
     ) { CapType {
         Row(Modifier.padding(6.dp).height(48.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
             BarIcon(Icons.Default.Home, tr("首页", "Home"), Nav.tab == 0, strong) { tab(0) }
-            if (wide || detail == null) {
-                NowPill(data, states, strong, Modifier.weight(1f))
-                BarIcon(Icons.Default.Terminal, tr("终端", "Terminal"), Nav.tab == 1, strong) { tab(1) }
-                BarIcon(Icons.Default.Handyman, tr("工具", "Tools"), Nav.tab == 2, strong) { tab(2) }
-            }
-            if (detail != null) ContextGroup(detail, !wide)
+            NowPill(data, states, strong, Modifier.weight(1f))
+            BarIcon(Icons.Default.Terminal, tr("终端", "Terminal"), Nav.tab == 1, strong) { tab(1) }
+            BarIcon(Icons.Default.Handyman, tr("工具", "Tools"), Nav.tab == 2, strong) { tab(2) }
         }
     } }
 }

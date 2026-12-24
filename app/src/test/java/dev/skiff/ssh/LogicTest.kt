@@ -114,14 +114,35 @@ class LogicTest {
             /dev/vda1 1000 400 400 50% /
             tmpfs 1000 0 1000 0% /run
             @ps
-            PID USER %CPU %MEM COMMAND
-            1 root 0.5 1.0 systemd
+            PID USER %CPU %MEM RSS COMMAND
+            1 root 0.5 1.0 12000 systemd
+            7 skiff 0.4 0.0 900 ps
+            @pm
+            42 mysql 0.1 40.0 400000 mysqld server
+            1 root 0.5 1.0 12000 systemd
             @end
         """.trimIndent()
         val a = Probe.parse(out(100, 100, 1000), null, 0)
         val m = Probe.parse(out(175, 125, 3000), a, 2_000_000_000).metrics
         assertEquals(75f, m.cpu, .01f); assertEquals(75f, m.mem, .01f); assertEquals(50f, m.disk, .01f)
-        assertEquals(1000.0, m.rxRate, .01); assertEquals(1, m.nics.size); assertEquals(1, m.mounts.size); assertEquals("systemd", m.procs[0].name)
+        assertEquals(1000.0, m.rxRate, .01); assertEquals(1, m.nics.size); assertEquals(1, m.mounts.size); assertEquals(listOf("systemd"), m.procs.map { it.name })
+        assertEquals(listOf("mysqld server", "systemd"), m.memProcs.map { it.name }); assertEquals(400000L, m.memProcs[0].rssKb)
+    }
+    @Test fun historyBreaksWhereSamplesAreMissing() {
+        fun p(sec: Int) = Point(0f, 0f, 0f, 0f, 0f, sec * 1000L)
+        fun sizes(interval: Int, vararg sec: Int) = runs(sec.map(::p), interval).map { it.size }
+        assertEquals(listOf(5), sizes(3, 0, 3, 6, 9, 12))
+        // an outage of one minute, and one single sample between two of them
+        assertEquals(listOf(3, 1, 2), sizes(3, 0, 3, 6, 66, 500, 503))
+        // a slow interval is not an outage
+        assertEquals(listOf(3), sizes(300, 0, 300, 600))
+        assertEquals(emptyList<Int>(), sizes(3))
+    }
+    @Test fun scales() {
+        assertEquals(1024f, roundRate(0f), 0f); assertEquals(2048f, roundRate(1500f), 0f)
+        assertEquals(1024f * 1024, roundRate(700f * 1024), 0f); assertEquals(5f * 1024 * 1024, roundRate(3f * 1024 * 1024), 0f)
+        assertEquals(listOf("0B", "999B", "1.0K", "12K", "1.5M"), listOf(0.0, 999.0, 1024.0, 12_300.0, 1.5 * 1024 * 1024).map(::brief))
+        assertEquals(listOf("0%", "3.4%", "10%", "46%", "100%"), listOf(0f, 3.41f, 9.96f, 46.2f, 100f).map(::percent))
     }
     @Test fun backupRoundTrip() {
         val d = AppData(servers = listOf(Server(name = "甲", password = "秘密")))

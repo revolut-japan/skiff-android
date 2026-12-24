@@ -30,7 +30,6 @@ import kotlinx.coroutines.withContext
 fun DeleteServer(data: AppData, s: Server, dismiss: () -> Unit) =
     Confirm(tr("删除 ${s.title}？", "Delete ${s.title}?"), tr("会同时删除它的密码和隧道配置，密钥列表里的密钥会保留。", "Its password and tunnels are deleted too. Keys in the key list stay."), dismiss) {
         data.tunnels.filter { it.serverId == s.id }.forEach { Tunnels.stop(it.id) }
-        if (Nav.live == s.id) Nav.live = null
         Nav.stack.removeAll { it is Screen.Detail && it.id == s.id }
         Store.update { d ->
             d.copy(

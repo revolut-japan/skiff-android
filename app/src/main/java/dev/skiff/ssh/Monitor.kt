@@ -37,7 +37,8 @@ import java.io.IOException
 
 enum class Status { CONNECTING, ONLINE, OFFLINE }
 
-class Point(val cpu: Float, val mem: Float, val rx: Float, val tx: Float)
+/** One sample of the history; [at] is wall-clock time in ms. */
+class Point(val cpu: Float, val mem: Float, val rx: Float, val tx: Float, val disk: Float, val at: Long)
 
 data class ServerState(
     val status: Status = Status.CONNECTING,
@@ -147,7 +148,7 @@ object Monitor {
                 it.copy(
                     status = Status.ONLINE, error = null, metrics = m, latencyMs = (t1 - t0) / 1_000_000,
                     // the first poll has no baseline for CPU and network rates
-                    history = if (first) it.history else (it.history + Point(m.cpu, m.mem, m.rxRate.toFloat(), m.txRate.toFloat())).takeLast(240)
+                    history = if (first) it.history else (it.history + Point(m.cpu, m.mem, m.rxRate.toFloat(), m.txRate.toFloat(), m.disk, System.currentTimeMillis())).takeLast(240)
                 )
             }
             if (!first) onSample(m)

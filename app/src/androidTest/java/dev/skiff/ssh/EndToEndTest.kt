@@ -42,6 +42,8 @@ class EndToEndTest {
         val end = System.currentTimeMillis() + ms
         while (!f()) { if (System.currentTimeMillis() > end) { snap("timeout"); throw AssertionError("timed out: $what") }; Thread.sleep(300) }
     }
+    /** One of the five readings on top of a server's page. */
+    private fun tapReading(t: String) { ui.wait(Until.findObject(By.text(t)), 5000); tap { ui.findObjects(By.text(t)).minByOrNull { it.visibleBounds.top } ?: text(t) }; Thread.sleep(900) }
     private fun swipeUp() { ui.swipe(ui.displayWidth * 3 / 4, ui.displayHeight * 7 / 10, ui.displayWidth * 3 / 4, ui.displayHeight * 3 / 10, 20); Thread.sleep(700) }
     private fun screen() = Sessions.current!!.term.let { t -> synchronized(t) { (0 until t.totalLines).joinToString("\n") { t.line(it)!!.text() } } }
 
@@ -62,8 +64,12 @@ class EndToEndTest {
         val m = Monitor.states.value["a"]!!.metrics!!
         assertTrue(m.memTotalKb > 0 && m.disk > 0 && m.procs.isNotEmpty() && m.nics.isNotEmpty())
 
-        tapTop("测试服务器"); desc("切换视图"); snap("detail")
-        swipeUp(); text("运行时间"); snap("detail-list"); swipeUp(); snap("detail-more")
+        tapTop("测试服务器"); desc("CPU 告警线"); text("告警提醒"); Thread.sleep(6000); snap("server-cpu")
+        // a process opens in place and shows its whole command line
+        swipeUp(); val busy = Monitor.states.value["a"]!!.metrics!!.procs[0].name
+        tap { text(busy) }; text("复制命令"); until("command line") { !ui.hasObject(By.textContains("已运行 …")) }; snap("server-process")
+        for ((t, inside) in listOf("内存" to "已用", "磁盘" to "挂载点", "网络" to "网卡", "系统" to "处理器")) { tapReading(t); text(inside); snap("server-$t") }
+        swipeUp(); text("出口检测"); snap("server-more")
         ui.pressBack(); text("我的服务器"); tapTop("测试服务器")
 
         tap { desc("Docker") }; text("skiff-web"); snap("docker")
@@ -98,8 +104,16 @@ class EndToEndTest {
         // the heads-up banner lies over the first card for a few seconds
         snap("alert-banner"); Thread.sleep(8000)
         tapTop("测试服务器"); tap { desc("更多操作") }; tap { text("告警设置") }; text("启用告警"); snap("alert"); ui.pressBack()
-        tap { desc("实时监控") }; text("正在监控"); snap("live")
-        ui.pressBack(); ui.pressBack(); text("我的服务器")
+        tapReading("内存"); text("超过告警线"); snap("above-limit")
+        // another server opens at the same reading
+        tap { desc("切换服务器") }; tap { text("经跳板机") }
+        until("switched server") { Nav.stack.lastOrNull() == Screen.Detail("b", 1) }; text("已用"); snap("switched")
+        ui.pressBack(); text("我的服务器")
+
+        // a server that cannot be reached says why and offers to try again
+        Store.update { it.copy(servers = it.servers + Server(id = "c", name = "关机的服务器", host = "10.0.2.2", port = 9, user = "skiff", password = "x")) }
+        ins.runOnMainSync { Nav.push(Screen.Detail("c")) }; text("重新连接", 60_000); snap("offline")
+        ins.runOnMainSync { Nav.stack.clear() }; Store.update { d -> d.copy(servers = d.servers.filter { it.id != "c" }) }
 
         // a different host key must be refused
         val real = Store.now.hostKeys.getValue(a.hostAlias)
@@ -117,6 +131,10 @@ class EndToEndTest {
         ins.runOnMainSync { Nav.tab = 3 }; text("主题配色"); snap("settings")
         Store.settings { it.copy(theme = "dark", palette = SEEDS[1]) }; ins.runOnMainSync { Nav.tab = 0 }; text("我的服务器"); snap("dashboard-dark-green")
         Store.settings { it.copy(palette = SEEDS[3], amoled = true, lang = "en") }; text("My Servers"); snap("dashboard-amoled-purple-en")
+        ins.runOnMainSync { Nav.push(Screen.Detail("a")) }; desc("CPU alert level"); snap("server-amoled-en")
+        ins.runOnMainSync { Nav.push(Screen.Detail("b", 3)) }; text("Interfaces"); snap("server-amoled-network")
+        ui.setOrientationLeft(); Thread.sleep(2500); snap("server-landscape"); ui.setOrientationNatural(); ui.unfreezeRotation(); Thread.sleep(1500)
+        ins.runOnMainSync { Nav.stack.clear() }
 
         // data on disk must not contain the password
         Thread.sleep(500)
@@ -270,21 +288,18 @@ class EndToEndTest {
         val line = 16 * scale * ctx.resources.displayMetrics.density
         for (t in listOf("% CPU", "负载 ", "台在线")) text(t).visibleBounds.let { assertTrue("$t is cut off: ${it.height()} < $line", it.height() >= line * .95f) }
         swipeUp(); snap("large-home-2"); swipeUp(); snap("large-home-3")
-        ins.runOnMainSync { Nav.push(Screen.Detail("a")) }; desc("切换视图"); snap("large-detail")
-        swipeUp(); text("运行时间"); snap("large-list")
-        ins.runOnMainSync { Nav.live = "a" }; text("正在监控"); snap("large-live")
-        // everything in the list under the cover can be reached by scrolling
-        tap { ui.wait(Until.findObject(By.text("信息")), 5000) }; Thread.sleep(500); snap("large-live-facts")
-        val from = ui.findObjects(By.text("终端")).minOf { it.visibleBounds.top } - 90
-        fun last() = runCatching { ui.wait(Until.findObject(By.textEndsWith(" ms")), 1500)?.visibleBounds?.height() }.getOrNull() ?: 0
-        var tries = 0
-        while (last() < line * .95f) {
-            if (tries++ == 6) { snap("large-stuck"); fail("last fact stays out of reach, from y=$from: " + ui.findObjects(By.textContains("")).map { "${it.text} ${it.visibleBounds.toShortString()}" }) }
-            ui.swipe(ui.displayWidth / 3, from, ui.displayWidth / 3, from - ui.displayHeight / 8, 25)
+        ins.runOnMainSync { Nav.push(Screen.Detail("a")) }; desc("CPU 告警线"); snap("large-cpu")
+        for ((t, inside) in listOf("内存" to "已用", "磁盘" to "挂载点", "网络" to "网卡", "系统" to "处理器")) {
+            // the names above the readings stop growing at 1.15
+            ui.findObjects(By.text(t)).minByOrNull { it.visibleBounds.top }!!.visibleBounds.let { assertTrue("$t is cut off: ${it.height()}", it.height() >= 16 * 1.15f * ctx.resources.displayMetrics.density * .95f) }
+            tapReading(t); text(inside); snap("large-$t")
         }
-        assertEquals("a", Nav.live)
-        snap("large-live-end")
-        ins.runOnMainSync { Nav.live = null; Nav.stack.clear(); Nav.tab = 2 }; Thread.sleep(500); snap("large-tools")
+        // the end of the longest page can be reached and is not covered by the buttons
+        repeat(5) { swipeUp() }
+        val end = text("出口检测").visibleBounds
+        snap("large-end")
+        assertTrue("last line is covered: $end", end.height() > line * 1.9f && end.bottom <= desc("打开终端").visibleBounds.top)
+        ins.runOnMainSync { Nav.stack.clear(); Nav.tab = 2 }; Thread.sleep(500); snap("large-tools")
         ins.runOnMainSync { Nav.tab = 3 }; Thread.sleep(500); snap("large-settings")
         ins.runOnMainSync { Nav.tab = 0; Nav.push(Screen.Edit("a")) }; Thread.sleep(500); snap("large-form")
         ins.runOnMainSync { Nav.stack.clear() }
@@ -304,16 +319,18 @@ class EndToEndTest {
         repeat(3) { ui.swipe(ui.displayWidth / 4, ui.displayHeight * 3 / 10, ui.displayWidth / 4, ui.displayHeight * 8 / 10, 15) }
         for (t in listOf("终端", "工具", "首页")) { press(desc(t), 200); Thread.sleep(300); if (t != "首页") snap("tab-$t") }
         press(desc("设置"), 200); text("主题配色"); snap("tab-设置"); press(desc("首页"), 200); text("我的服务器"); Thread.sleep(800)
-        tapTop("东京 · 主站"); desc("切换视图"); Thread.sleep(600); snap("cover")
+        tapTop("东京 · 主站"); desc("CPU 告警线"); Thread.sleep(600); snap("server")
         assertEquals("a", (Nav.stack.last() as Screen.Detail).id)
-        swipeUp(); text("运行时间"); snap("list")
-        tap { desc("切换视图") }; Thread.sleep(900)
-        press(desc("实时监控"), 200); text("正在监控"); Thread.sleep(700)
-        desc("CPU 告警线").visibleBounds.let { r -> ui.swipe(r.centerX(), r.bottom - 30, r.centerX(), r.top + 20, 45) }
-        until("threshold") { Store.now.servers.first { it.id == "a" }.alert.let { it.enabled && it.cpu >= 90 } }
-        snap("live"); Thread.sleep(500)
-        desc("CPU 告警线").visibleBounds.let { r -> ui.swipe(ui.displayWidth * 2 / 5, r.centerY(), ui.displayWidth / 12, r.centerY(), 12) }; until("swiped to the next server") { Nav.live == "b" }; Thread.sleep(600); snap("live-next")
-        ui.pressBack(); Thread.sleep(700)
+        // reading the history with a finger must not turn the page
+        val chart = (ui.wait(Until.findObject(By.descStartsWith("CPU 曲线")), 5000) ?: throw AssertionError("no chart")).visibleBounds
+        ui.swipe(chart.left + chart.width() * 6 / 10, chart.centerY(), chart.left + chart.width() / 5, chart.centerY(), 60); text("秒前", 3000); snap("reading")
+        desc("CPU 告警线").visibleBounds.let { r -> ui.swipe(r.centerX(), r.centerY(), r.centerX(), r.centerY() + r.height() * 3 / 2, 60) }
+        until("flood mark") { Store.now.servers.first { it.id == "a" }.alert.let { it.enabled && it.cpu in 25..65 } }
+        snap("flood-mark")
+        // below the chart the pages turn with a swipe, and the server keeps its reading when switched
+        ui.swipe(chart.right - 200, chart.bottom + chart.height() / 2, chart.left + 200, chart.bottom + chart.height() / 2, 20); text("已用"); snap("memory")
+        press(desc("切换服务器"), 200); snap("servers"); tap { ui.findObjects(By.textContains("法兰克福 · 备份")).maxByOrNull { it.visibleBounds.left } ?: text("法兰克福 · 备份") }
+        until("switched server") { Nav.stack.lastOrNull() == Screen.Detail("b", 1) }; text("已用"); snap("next-server")
         tap { desc("更多操作") }; Thread.sleep(400); snap("menu"); tap { text("删除") }; Thread.sleep(700); snap("delete"); tap { text("取消") }; Thread.sleep(400)
         press(desc("打开终端"), 200)
         until("shell") { Sessions.current?.status == Status.ONLINE }

@@ -73,9 +73,6 @@ val Peak: Shape = UnitShape {
         close()
     }
 }
-/** Four overlapping petals, sits behind the big cover. */
-val Petals: Shape = UnitShape { ovals(Rect(.22f, 0f, .78f, .56f), Rect(.44f, .22f, 1f, .78f), Rect(.22f, .44f, .78f, 1f), Rect(0f, .22f, .56f, .78f)) }
-
 private val SHAPES = listOf(Clover, Peak, Arch, Disc)
 fun artShape(key: String) = SHAPES[Math.floorMod(key.hashCode() * 31 + 7, SHAPES.size)]
 
@@ -92,16 +89,15 @@ fun ShapeArt(shape: Shape, color: Color, size: Dp, modifier: Modifier = Modifier
 
 /** The square cover of a server: its CPU load in big digits over the recent history. */
 @Composable
-fun Cover(s: Server, st: ServerState, modifier: Modifier = Modifier, detailed: Boolean = false) {
+fun Cover(s: Server, st: ServerState, modifier: Modifier = Modifier) {
     val base = artColor(s.id)
     val dark = lerp(base, Color.Black, if (base.luminance() > .36f) .62f else .3f)
     BoxWithConstraints(modifier.background(dark).clearAndSetSemantics { }) {
         val w = maxWidth
         Canvas(Modifier.fillMaxSize()) {
-            val v = st.history.takeLast(if (detailed) 32 else 12)
+            val v = st.history.takeLast(12)
             if (v.isEmpty()) return@Canvas
-            val n = if (detailed) 32 else 12
-            val step = size.width / n
+            val step = size.width / 12
             v.forEachIndexed { i, p ->
                 val h = size.height * (.04f + .9f * (p.cpu / 100f).coerceIn(0f, 1f))
                 drawRect(base.copy(alpha = .55f), Offset(size.width - (v.size - i) * step, size.height - h), Size(step * .72f, h))
@@ -115,10 +111,6 @@ fun Cover(s: Server, st: ServerState, modifier: Modifier = Modifier, detailed: B
             // the first sample has nothing to compare with, so its load is not known yet
             m == null || st.history.isEmpty() -> Text(s.title.take(1), Modifier.align(Alignment.Center), color = Color.White, fontSize = sp(.5f), lineHeight = sp(.6f), fontWeight = FontWeight.ExtraBold)
             else -> Text("${m.cpu.toInt()}", Modifier.align(Alignment.Center), color = Color.White, fontSize = sp(.42f), lineHeight = sp(.5f), fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
-        }
-        if (detailed) {
-            Text("CPU %", Modifier.align(Alignment.TopStart).padding(w * .06f), color = Color.White.copy(alpha = .85f), fontSize = sp(.055f), fontWeight = FontWeight.Bold)
-            Text(s.title, Modifier.align(Alignment.BottomCenter).padding(w * .05f), color = Color.White, fontSize = sp(.06f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

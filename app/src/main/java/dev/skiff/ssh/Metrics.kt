@@ -3,7 +3,7 @@ package dev.skiff.ssh
 data class Mount(val fs: String, val path: String, val totalKb: Long, val usedKb: Long) {
     val pct get() = if (totalKb > 0) usedKb * 100f / totalKb else 0f
 }
-data class Proc(val pid: String, val user: String, val cpu: Float, val mem: Float, val name: String)
+data class Proc(val pid: String, val user: String, val cpu: Float, val mem: Float, val rssKb: Long, val name: String)
 data class Nic(val name: String, val rx: Long, val tx: Long, val rxRate: Double = 0.0, val txRate: Double = 0.0)
 
 data class Metrics(
@@ -15,7 +15,9 @@ data class Metrics(
     val load: String = "",
     val uptimeSec: Long = 0,
     val mounts: List<Mount> = emptyList(),
+    /** The busiest processes, and the ones with the most memory. */
     val procs: List<Proc> = emptyList(),
+    val memProcs: List<Proc> = emptyList(),
     val nics: List<Nic> = emptyList(),
 ) {
     val mem get() = if (memTotalKb > 0) memUsedKb * 100f / memTotalKb else 0f
@@ -48,7 +50,9 @@ object Probe {
         echo @up; cat /proc/uptime
         echo @net; cat /proc/net/dev
         echo @disk; df -kP 2>/dev/null
-        echo @ps; ps -eo pid,user,pcpu,pmem,comm --sort=-pcpu 2>/dev/null | head -n 16
+        P=${'$'}(ps -eo pid,user,pcpu,pmem,rss,comm --sort=-pcpu 2>/dev/null)
+        echo @ps; printf '%s\n' "${'$'}P" | head -n 17
+        echo @pm; printf '%s\n' "${'$'}P" | sed 1d | sort -k5,5nr | head -n 16
         echo @end
     """.trimIndent()
 
@@ -139,10 +143,11 @@ object Probe {
             Mount(f[0], f[5], used + free, used).takeIf { it.totalKb > 0 }
         }.distinctBy { it.path }
 
-        val procs = s["@ps"].orEmpty().drop(1).mapNotNull { l ->
-            val f = l.trim().split(ws, 5)
-            if (f.size < 5) null else Proc(f[0], f[1], f[2].toFloatOrNull() ?: 0f, f[3].toFloatOrNull() ?: 0f, f[4])
-        }.filter { it.name != "ps" && it.name != "head" }
+        fun procs(k: String) = s[k].orEmpty().mapNotNull { l ->
+            val f = l.trim().split(ws, 6)
+            // skips the heading as well
+            if (f.size < 6 || !f[0].all { it.isDigit() }) null else Proc(f[0], f[1], f[2].toFloatOrNull() ?: 0f, f[3].toFloatOrNull() ?: 0f, f[4].toLongOrNull() ?: 0, f[5])
+        }.filter { it.name != "ps" }
 
         return Sample(
             atNs, total, idle,
@@ -150,7 +155,7 @@ object Probe {
                 cpu, mt, (mt - avail).coerceAtLeast(0), st, st - (mem["SwapFree"] ?: 0),
                 s["@load"]?.firstOrNull()?.split(' ')?.take(3)?.joinToString("  ").orEmpty(),
                 s["@up"]?.firstOrNull()?.substringBefore('.')?.trim()?.toLongOrNull() ?: 0,
-                mounts, procs, nics,
+                mounts, procs("@ps"), procs("@pm"), nics,
             )
         )
     }

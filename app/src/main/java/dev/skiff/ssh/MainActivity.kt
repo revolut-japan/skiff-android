@@ -54,7 +54,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.materialkolor.rememberDynamicColorScheme
 
 sealed interface Screen {
-    data class Detail(val id: String) : Screen
+    /** [tab] is the reading that is open at first; it carries over when switching to another server. */
+    data class Detail(val id: String, val tab: Int = 0) : Screen
     /** The draft lives as long as the page is on the stack, so visiting the key list doesn't lose input. */
     data class Edit(val id: String?) : Screen {
         val draft = mutableStateOf<Server?>(null)
@@ -73,16 +74,21 @@ object Nav {
     /** 0 home, 1 terminal, 2 tools, 3 settings */
     var tab by mutableIntStateOf(0)
     val stack = mutableStateListOf<Screen>()
-    /** Server shown in the full-screen live view. */
-    var live by mutableStateOf<String?>(null)
     /** Server shown in the floating bar. */
     var focus by mutableStateOf<String?>(null)
     var alertFor by mutableStateOf<String?>(null)
     var deleting by mutableStateOf<String?>(null)
 
-    fun push(s: Screen) { live = null; if (s is Screen.Detail) { focus = s.id; if (stack.lastOrNull() is Screen.Detail) pop() }; stack += s }
+    fun push(s: Screen) {
+        if (s is Screen.Detail) {
+            focus = s.id
+            (stack.lastOrNull() as? Screen.Detail)?.let { if (it.id == s.id) return; pop() }
+        }
+        stack += s
+    }
     fun pop() { if (stack.isNotEmpty()) stack.removeAt(stack.size - 1) }
-    fun terminal(s: Server) { focus = s.id; live = null; stack.clear(); Sessions.open(s); tab = 1 }
+    fun terminal(s: Server) { focus = s.id; stack.clear(); Sessions.open(s); tab = 1 }
+    fun resume(t: TermSession) { focus = t.server.id; stack.clear(); Sessions.current = t; tab = 1 }
     fun focused(data: AppData, states: Map<String, ServerState>): Server? =
         data.servers.find { it.id == focus } ?: data.servers.find { states[it.id]?.status == Status.ONLINE } ?: data.servers.firstOrNull()
 }
@@ -180,7 +186,7 @@ private fun Root(data: AppData) {
     LaunchedEffect(page, Nav.tab, Sessions.current == null) { Chrome.visible = true }
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val inShell = Nav.tab == 1 && Sessions.current != null
-    val show = Chrome.visible && !typing && if (page == null) !inShell else (page is Screen.Detail || wide) && !inShell
+    val show = Chrome.visible && !typing && !inShell && (page == null || wide)
     val bar = animateFloatAsState(if (show) 1f else 0f, if (show) Motion.default() else Motion.effects(), label = "bar")
     CompositionLocalProvider(LocalBar provides bar, LocalWide provides wide) {
         Box(Modifier.fillMaxSize().backdrop().nestedScroll(Chrome.scroll)) {
@@ -189,7 +195,6 @@ private fun Root(data: AppData) {
                 else Pages(page, { s -> if (s == null) Tabs(data, states) else PageOf(data, states, s) })
                 FloatingBar(data, states, bar, Modifier.align(Alignment.BottomCenter))
             }
-            LiveHost(data, states)
             Nav.alertFor?.let { id -> data.servers.find { it.id == id }?.let { AlertDialogFor(it) { Nav.alertFor = null } } }
             Nav.deleting?.let { id -> data.servers.find { it.id == id }?.let { DeleteServer(data, it) { Nav.deleting = null } } }
             AskDialog()
@@ -233,7 +238,7 @@ private fun Panes(page: Screen?, content: @Composable (Screen?) -> Unit) = BoxWi
 
 @Composable
 private fun PageOf(data: AppData, states: Map<String, ServerState>, s: Screen) = when (s) {
-    is Screen.Detail -> DetailScreen(data, states, s.id)
+    is Screen.Detail -> ServerScreen(data, states, s)
     is Screen.Edit -> EditScreen(data, s)
     is Screen.Docker -> DockerScreen(data, s.id)
     is Screen.Logs -> LogsScreen(s)
