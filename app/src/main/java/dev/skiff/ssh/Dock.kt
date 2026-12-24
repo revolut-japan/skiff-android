@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -105,9 +106,9 @@ fun Dock(data: AppData, states: Map<String, ServerState>, t: State<Float>, modif
                 drawCircle(Brush.radialGradient(0f to Color.Black.copy(alpha = (.42f + .05f * bob()) * k), .6f to Color.Black.copy(alpha = .26f * k), 1f to Color.Transparent, center = o, radius = r), r, o)
             }
         }
-        // room for the long window, and for a second value in it
+        // room for the long window, and for a second value in it, measured at normal type size
         val width = maxWidth
-        val room = width - STERN - BOW - PAD * 2 - (HOLE + GAP) * 3
+        val room = (width - STERN - BOW - PAD * 2 - (HOLE + GAP) * 3) / LocalDensity.current.fontScale.coerceIn(1f, 1.15f)
         Box(
             // it bobs in the swell, dives with the bow down and comes back up
             Modifier.padding(bottom = LIFT).fillMaxWidth().height(HULL + DOME + 11.dp).graphicsLayer {
