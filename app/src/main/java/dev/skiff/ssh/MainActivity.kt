@@ -195,6 +195,10 @@ private fun Root(data: AppData) {
 private fun Pages(page: Screen?, content: @Composable (Screen?) -> Unit) {
     // keeps scroll positions while another page covers this one
     val holder = rememberSaveableStateHolder()
+    val open = Nav.stack.map { it.toString() }
+    val seen = remember { mutableSetOf<String>() }
+    // a page that was closed starts afresh the next time
+    LaunchedEffect(open) { (seen - open.toSet()).forEach { holder.removeState(it); seen -= it }; seen += open }
     AnimatedContent(Route(page, Nav.stack.size), Modifier.fillMaxSize(), transitionSpec = { slideBy(targetState.depth >= initialState.depth) }, contentKey = { it.screen }, label = "page") { (s, _) ->
         Box(Modifier.fillMaxSize()) { holder.SaveableStateProvider(s?.toString() ?: "tabs") { content(s) } }
     }

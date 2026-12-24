@@ -34,6 +34,8 @@ class EndToEndTest {
         repeat(5) { try { find().click(); return } catch (e: androidx.test.uiautomator.StaleObjectException) { Thread.sleep(300) } }
         throw AssertionError("node kept going stale")
     }
+    /** The same name also appears in the floating bar at the bottom. */
+    private fun tapTop(t: String) { text(t); tap { ui.findObjects(By.textContains(t)).minByOrNull { it.visibleBounds.top } ?: text(t) } }
     private fun until(what: String, ms: Long = 40_000, f: () -> Boolean) {
         val end = System.currentTimeMillis() + ms
         while (!f()) { if (System.currentTimeMillis() > end) { snap("timeout"); throw AssertionError("timed out: $what") }; Thread.sleep(300) }
@@ -58,9 +60,9 @@ class EndToEndTest {
         val m = Monitor.states.value["a"]!!.metrics!!
         assertTrue(m.memTotalKb > 0 && m.disk > 0 && m.procs.isNotEmpty() && m.nics.isNotEmpty())
 
-        tap { text("测试服务器") }; desc("切换视图"); snap("detail")
+        tapTop("测试服务器"); desc("切换视图"); snap("detail")
         swipeUp(); text("运行时间"); snap("detail-list"); swipeUp(); snap("detail-more")
-        ui.pressBack(); text("我的服务器"); tap { text("测试服务器") }
+        ui.pressBack(); text("我的服务器"); tapTop("测试服务器")
 
         tap { desc("Docker") }; text("skiff-web"); snap("docker")
         tap { text("日志") }; text("hello-log"); snap("logs")
@@ -91,7 +93,7 @@ class EndToEndTest {
         // threshold alert
         Store.update { d -> d.copy(servers = d.servers.map { if (it.id == "a") it.copy(alert = AlertCfg(true, 99, 1, 99)) else it }) }
         until("alert") { ctx.getSystemService(NotificationManager::class.java).activeNotifications.any { it.tag == "a:mem" } }
-        tap { text("测试服务器") }; tap { desc("更多操作") }; tap { text("告警设置") }; text("启用告警"); snap("alert"); ui.pressBack()
+        tapTop("测试服务器"); tap { desc("更多操作") }; tap { text("告警设置") }; text("启用告警"); snap("alert"); ui.pressBack()
         // a paused server keeps its connection but stops refreshing
         tap { desc("实时监控") }; text("正在监控"); snap("live")
         tap { text("暂停") }; text("继续"); Thread.sleep(5000)
@@ -261,7 +263,7 @@ class EndToEndTest {
         shot = 60
         val pw = args.getString("pw")!!
         val a = Server(id = "a", name = "东京 · 主站", host = "10.0.2.2", port = 2222, user = "skiff", password = pw, group = "生产")
-        open(AppData(servers = listOf(a, a.copy(id = "b", name = "法兰克福 · 备份", group = "备份")), settings = Settings(lang = "zh", theme = "light", palette = args.getString("palette") ?: "dynamic")))
+        open(AppData(servers = listOf(a, a.copy(id = "b", name = "法兰克福 · 备份", group = "备份")), settings = Settings(lang = "zh", theme = "light", palette = args.getString("palette") ?: SEEDS[0])))
         until("online") { Monitor.states.value["a"]?.info != null && Monitor.states.value["b"]?.info != null }
         Thread.sleep(6000); snap("home")
         fun press(o: androidx.test.uiautomator.UiObject2, ms: Int = 350) { val c = o.visibleCenter; ui.swipe(c.x, c.y, c.x, c.y, ms / 5); Thread.sleep(500) }
@@ -270,7 +272,7 @@ class EndToEndTest {
         repeat(3) { ui.swipe(ui.displayWidth / 4, ui.displayHeight * 3 / 10, ui.displayWidth / 4, ui.displayHeight * 8 / 10, 15) }
         for (t in listOf("终端", "工具", "首页")) { press(desc(t), 200); Thread.sleep(300); if (t != "首页") snap("tab-$t") }
         press(desc("设置"), 200); text("主题配色"); snap("tab-设置"); press(desc("首页"), 200)
-        tap { text("东京 · 主站") }; desc("切换视图"); Thread.sleep(600); snap("cover")
+        tapTop("东京 · 主站"); desc("切换视图"); Thread.sleep(600); snap("cover")
         swipeUp(); text("运行时间"); snap("list")
         tap { desc("切换视图") }; Thread.sleep(900)
         press(desc("实时监控"), 200); text("正在监控"); Thread.sleep(700)

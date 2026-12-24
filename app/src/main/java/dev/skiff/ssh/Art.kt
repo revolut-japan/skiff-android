@@ -40,30 +40,32 @@ fun artColor(key: String) = Color(EARTH[Math.floorMod(key.hashCode(), EARTH.size
 /** Readable text colour on top of any art colour. */
 fun Color.ink() = if (luminance() > .36f) Color(0xFF2B1A14) else Color.White
 
-/** A shape drawn once in a 1x1 box and scaled to whatever it is applied to. */
+/** A shape drawn once at [UNIT] size and scaled to whatever it is applied to. Path unions lose detail at much smaller sizes. */
+private const val UNIT = 100f
+
 private class UnitShape(draw: () -> Path) : Shape {
     private val unit by lazy(draw)
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val p = Path().apply { addPath(unit) }
-        p.transform(Matrix().apply { scale(size.width, size.height) })
+        p.transform(Matrix().apply { scale(size.width / UNIT, size.height / UNIT) })
         return Outline.Generic(p)
     }
 }
 
 private fun round(l: Float, t: Float, r: Float, b: Float, tl: Float, tr: Float, br: Float, bl: Float) =
-    Path().apply { addRoundRect(RoundRect(Rect(l, t, r, b), CornerRadius(tl), CornerRadius(tr), CornerRadius(br), CornerRadius(bl))) }
+    Path().apply { addRoundRect(RoundRect(Rect(l * UNIT, t * UNIT, r * UNIT, b * UNIT), CornerRadius(tl * UNIT), CornerRadius(tr * UNIT), CornerRadius(br * UNIT), CornerRadius(bl * UNIT))) }
 
-private fun ovals(vararg r: Rect) = r.map { Path().apply { addOval(it) } }.reduce { a, b -> Path.combine(PathOperation.Union, a, b) }
+private fun ovals(vararg r: Rect) = r.map { Path().apply { addOval(Rect(it.left * UNIT, it.top * UNIT, it.right * UNIT, it.bottom * UNIT)) } }.reduce { a, b -> Path.combine(PathOperation.Union, a, b) }
 
 /** Two lobes on the left that flow into a soft square. */
 val Clover: Shape = UnitShape { Path.combine(PathOperation.Union, ovals(Rect(0f, 0f, .56f, .53f), Rect(0f, .47f, .56f, 1f)), round(.27f, 0f, 1f, 1f, 0f, .28f, .2f, 0f)) }
 val Arch: Shape = UnitShape { round(0f, 0f, 1f, 1f, .5f, .5f, .12f, .32f) }
 val Disc: Shape = UnitShape { ovals(Rect(0f, 0f, 1f, 1f)) }
 val Peak: Shape = UnitShape {
-    val v = listOf(Offset(.5f, -.06f), Offset(1.04f, .97f), Offset(-.04f, .97f))
+    val v = listOf(Offset(.5f, -.06f), Offset(1.04f, .97f), Offset(-.04f, .97f)).map { it * UNIT }
     Path().apply {
         v.forEachIndexed { i, c ->
-            fun toward(o: Offset): Offset { val d = o - c; return c + d / hypot(d.x, d.y) * .27f }
+            fun toward(o: Offset): Offset { val d = o - c; return c + d / hypot(d.x, d.y) * (.27f * UNIT) }
             val a = toward(v[(i + 2) % 3]); val b = toward(v[(i + 1) % 3])
             if (i == 0) moveTo(a.x, a.y) else lineTo(a.x, a.y)
             quadraticTo(c.x, c.y, b.x, b.y)

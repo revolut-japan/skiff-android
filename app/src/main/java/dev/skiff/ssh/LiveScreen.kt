@@ -199,6 +199,7 @@ private fun Live(data: AppData, s: Server, st: ServerState, rise: () -> Float) {
                 Store.update { d -> d.copy(servers = d.servers.map { if (it.id == s.id) it.copy(alert = it.alert.copy(enabled = on)) else it }) }
                 if (on) act?.requestNotifications()
             }
+            Text(tr("告警线", "Alert at"), color = cs.primary, style = MaterialTheme.typography.labelSmall, maxLines = 1)
         }
     }
     val words: @Composable (Modifier) -> Unit = { m ->
@@ -253,7 +254,6 @@ private fun Live(data: AppData, s: Server, st: ServerState, rise: () -> Float) {
                 Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
                     SpringIconButton({ Nav.live = null }) { Icon(Icons.Default.KeyboardArrowDown, tr("收起", "Collapse"), tint = cs.primary) }
                     Text(tr("正在监控", "NOW MONITORING"), Modifier.weight(1f).padding(start = 8.dp), color = cs.primary.copy(alpha = .8f), style = MaterialTheme.typography.labelMedium)
-                    Text(tr("CPU 告警线", "CPU alert"), color = cs.primary.copy(alpha = .8f), style = MaterialTheme.typography.labelSmall)
                 }
                 if (side) Row(Modifier.fillMaxSize(), Arrangement.spacedBy(28.dp)) {
                     val c = minOf(this@BoxWithConstraints.maxWidth * .46f, this@BoxWithConstraints.maxHeight - 60.dp)

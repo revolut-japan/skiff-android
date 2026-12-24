@@ -121,7 +121,7 @@ fun HomeScreen(data: AppData, states: Map<String, ServerState>) {
 }
 
 @Composable
-private fun Heading(t: String, trailing: @Composable RowScope.() -> Unit = {}) = Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun Heading(t: String, trailing: @Composable RowScope.() -> Unit = {}) = Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
     Text(t, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
     trailing()
 }

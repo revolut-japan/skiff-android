@@ -115,7 +115,7 @@ fun DetailScreen(data: AppData, states: Map<String, ServerState>, id: String) {
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
         val top = topInset()
         val head = top + 88.dp
-        val big = minOf(maxWidth * .62f, maxHeight * .36f, 300.dp)
+        val big = minOf(maxWidth * .66f, maxHeight * .38f, 320.dp)
         val small = 52.dp
         val q = p.coerceIn(0f, 1f)
         val size = lerp(big, small, p).coerceAtLeast(40.dp)
@@ -127,7 +127,7 @@ fun DetailScreen(data: AppData, states: Map<String, ServerState>, id: String) {
             val a = (1 - p * 1.8f).coerceIn(0f, 1f)
             var drag by remember { mutableFloatStateOf(0f) }
             Box(Modifier.fillMaxSize().draggable(rememberDraggableState { drag += it; if (drag < -threshold) list = true }, Orientation.Vertical, onDragStarted = { drag = 0f })) {
-                Column(Modifier.graphicsLayer { alpha = a }.melt(0.dp).fillMaxSize().padding(start = 20.dp, end = 20.dp, top = top + 96.dp + big + 26.dp)) {
+                Column(Modifier.graphicsLayer { alpha = a }.melt(0.dp).fillMaxSize().padding(start = 20.dp, end = 20.dp, top = top + 96.dp + big * 1.12f + 22.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         StatusSeal(st.status)
                         Round(Icons.Default.Edit, tr("编辑", "Edit"), accent.sky) { Nav.push(Screen.Edit(id)) }
@@ -204,7 +204,7 @@ fun DetailScreen(data: AppData, states: Map<String, ServerState>, id: String) {
             val cx = x.toPx(); val cy = y.toPx(); val c = size.toPx()
             for (i in 0 until STRIPES) {
                 val t = ((p * 1.7f - .7f * i / STRIPES)).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
-                val shade = lerp(base, Color.Black, .5f + .16f * ((i * 7) % 5) / 4f)
+                val shade = lerp(base, Color.Black, .34f + .26f * ((i * 7) % 5) / 4f)
                 val wob = sin(i * 2.4f) * 26.dp.toPx() * (1 - t)
                 val left = cx + (i * c / STRIPES).let { it + (i * this.size.width / STRIPES - cx - it) * t }
                 val w = c / STRIPES + (this.size.width / STRIPES - c / STRIPES) * t

@@ -31,7 +31,7 @@ adb pull "/sdcard/Android/data/$PKG/files/." out/
 # the same tour on an unfolded foldable
 adb shell rm -rf "/sdcard/Android/data/$PKG/files/*"
 adb shell wm size 1890x1960; adb shell wm density 400; sleep 3
-run foldable motionTour -e palette FF8C4F12
+run foldable motionTour 
 mkdir -p out/foldable; adb pull "/sdcard/Android/data/$PKG/files/." out/foldable/
 adb exec-out screencap -p > out/last.png
 adb logcat -d '*:W' | grep -E 'skiff|Skiff|AndroidRuntime' | tail -200 > out/logcat.txt
