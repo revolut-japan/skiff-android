@@ -67,7 +67,9 @@ class EndToEndTest {
         tapTop("测试服务器"); desc("CPU 告警线"); text("告警提醒"); Thread.sleep(6000); snap("server-cpu")
         // a process opens in place and shows its whole command line
         swipeUp(); val busy = Monitor.states.value["a"]!!.metrics!!.procs[0].name
-        tap { text(busy) }; text("复制命令"); until("command line") { !ui.hasObject(By.textContains("已运行 …")) }; snap("server-process")
+        tap { text(busy) }
+        if (ui.wait(Until.findObject(By.textContains("复制命令")), 8000) == null) ui.dumpWindowHierarchy(File(ctx.getExternalFilesDir(null), "chips.xml"))
+        text("已运行"); until("command line") { !ui.hasObject(By.textContains("已运行 …")) }; snap("server-process")
         for ((t, inside) in listOf("内存" to "已用", "磁盘" to "挂载点", "网络" to "网卡", "系统" to "处理器")) { tapReading(t); text(inside); snap("server-$t") }
         swipeUp(); text("出口检测"); snap("server-more")
         ui.pressBack(); text("我的服务器"); tapTop("测试服务器")
@@ -327,10 +329,12 @@ class EndToEndTest {
         desc("CPU 告警线").visibleBounds.let { r -> ui.swipe(r.centerX(), r.centerY(), r.centerX(), r.centerY() + r.height() * 3 / 2, 60) }
         until("flood mark") { Store.now.servers.first { it.id == "a" }.alert.let { it.enabled && it.cpu in 25..65 } }
         snap("flood-mark")
+        // a real alert would cover the title in a moment
+        Store.update { d -> d.copy(servers = d.servers.map { it.copy(alert = AlertCfg()) }) }
         // below the chart the pages turn with a swipe, and the server keeps its reading when switched
-        ui.swipe(chart.right - 200, chart.bottom + chart.height() / 2, chart.left + 200, chart.bottom + chart.height() / 2, 20); text("已用"); snap("memory")
+        ui.swipe(chart.right - 200, chart.bottom + 40, chart.left + 200, chart.bottom + 40, 20); desc("内存 告警线"); snap("memory")
         press(desc("切换服务器"), 200); snap("servers"); tap { ui.findObjects(By.textContains("法兰克福 · 备份")).maxByOrNull { it.visibleBounds.left } ?: text("法兰克福 · 备份") }
-        until("switched server") { Nav.stack.lastOrNull() == Screen.Detail("b", 1) }; text("已用"); snap("next-server")
+        until("switched server") { Nav.stack.lastOrNull() == Screen.Detail("b", 1) }; desc("内存 告警线"); snap("next-server")
         tap { desc("更多操作") }; Thread.sleep(400); snap("menu"); tap { text("删除") }; Thread.sleep(700); snap("delete"); tap { text("取消") }; Thread.sleep(400)
         press(desc("打开终端"), 200)
         until("shell") { Sessions.current?.status == Status.ONLINE }

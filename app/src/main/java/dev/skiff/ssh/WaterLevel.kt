@@ -57,8 +57,9 @@ class Series(val label: String, val color: Color, val of: (Point) -> Float)
 class FloodMark(val label: String, val value: Int, val on: Boolean, val open: () -> Unit, val set: (Int) -> Unit)
 
 private const val WINDOW = 10 * 60_000L
-/** Calm water right of the last sample, where the skiff floats. */
+/** Calm water right of the last sample, where the skiff floats; [CROWDED] if the flood mark's tag needs a berth beside it. */
 private val NOW = 76.dp
+private val CROWDED = 118.dp
 /** Room above 100% for the skiff. */
 private val SKY = 32.dp
 private val BED = 10.dp
@@ -173,7 +174,6 @@ fun WaterLevel(points: List<Point>, series: List<Series>, hi: Float?, interval: 
             val w = constraints.maxWidth.toFloat()
             val h = constraints.maxHeight.toFloat()
             fun px(d: androidx.compose.ui.unit.Dp) = with(density) { d.toPx() }
-            val plot = w - px(NOW)
             val sky = px(SKY)
             val track = h - sky - px(BED)
             val base = if (twin) sky + track / 2 else sky + track
@@ -183,14 +183,22 @@ fun WaterLevel(points: List<Point>, series: List<Series>, hi: Float?, interval: 
             val level = drag ?: mark?.value?.toFloat()
             val armed = mark != null && (mark.on || drag != null)
             val markY = level?.let { y(it) }
-            val range = rememberUpdatedState(from to end)
+            val current = y(series[0].of(last))
+            val gap = if (markY == null || twin) Float.MAX_VALUE else maxOf(markY - current - px(27.dp), current - markY - px(48.dp))
+            // leaves later than it comes, so that a load around the limit does not make it flap
+            val was = remember { booleanArrayOf(false) }
+            val crowded = gap < px(if (was[0]) 16.dp else 4.dp)
+            SideEffect { was[0] = crowded }
+            val now by animateFloatAsState(px(if (crowded) CROWDED else NOW), Motion.slow(), label = "now")
+            val plot = (w - now).roundToInt().toFloat()
+            val range = rememberUpdatedState(Triple(from, end, plot))
 
             Canvas(
                 Modifier.fillMaxSize().semantics { contentDescription = series.joinToString { tr("${it.label} 曲线，最高 ${format(shown.maxOf(it.of))}", "${it.label} chart, peak ${format(shown.maxOf(it.of))}") } }
-                    .pointerInput(plot) {
+                    .pointerInput(Unit) {
                         awaitEachGesture {
                             val down = awaitFirstDown()
-                            fun at(x: Float) { val (a, b) = range.value; pick = a + ((x / plot).coerceIn(0f, 1f) * (b - a)).toLong() }
+                            fun at(x: Float) { val (a, b, width) = range.value; pick = a + ((x / width).coerceIn(0f, 1f) * (b - a)).toLong() }
                             val go = awaitHorizontalTouchSlopOrCancellation(down.id) { c, _ -> c.consume() }
                             if (go == null) {
                                 // lifted without moving is a tap; a vertical drag belongs to the list
@@ -228,13 +236,8 @@ fun WaterLevel(points: List<Point>, series: List<Series>, hi: Float?, interval: 
             // ---- the skiff on the calm water of "now" ----
             val phase = if (live) rememberInfiniteTransition(label = "sea").animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "phase") else null
             val levels = series.mapIndexed { i, s -> animateFloatAsState(y(s.of(last), i), Motion.slow(), label = "level") }
-            val current = y(series[0].of(last))
-            // it makes room when the flood mark's tag is at the same height
-            val aside = markY != null && markY + px(20.dp) > current - px(30.dp) && markY - px(20.dp) < current + px(10.dp)
-            val spot = plot - px(28.dp)
-            val under = if (aside) shown.minByOrNull { p -> abs((if (end == from) plot else plot * (p.at - from) / (end - from).toFloat()) - spot) } ?: last else last
-            val boatX by animateFloatAsState(if (aside) spot else w - px(NOW) / 2, Motion.slow(), label = "boatX")
-            val boatY by animateFloatAsState(y(series[0].of(under)), Motion.slow(), label = "boatY")
+            // in the middle of the calm water, or in its left part while the tag takes the right one
+            val boatX = plot + px(24.dp) + (px(CROWDED) - now) / (px(CROWDED) - px(NOW)) * px(14.dp)
             val hull = cs.primary
             val ink = cs.onSurface
             Canvas(Modifier.fillMaxSize()) {
@@ -242,7 +245,7 @@ fun WaterLevel(points: List<Point>, series: List<Series>, hi: Float?, interval: 
                 val amp = if (phase != null) 2.dp.toPx() else 0f
                 val len = 38.dp.toPx()
                 fun wave(x: Float) = amp * ((x - plot) / 16.dp.toPx()).coerceIn(0f, 1f) * sin(2 * PI * (x / len - p)).toFloat()
-                if (!twin) skiff(Offset(boatX, boatY + wave(boatX)), if (phase != null) 3.5f * sin(2 * PI * p).toFloat() else 0f, hull, ink, cs.surface)
+                if (!twin) skiff(Offset(boatX, levels[0].value + wave(boatX)), if (phase != null) 3.5f * sin(2 * PI * p).toFloat() else 0f, hull, ink, cs.surface)
                 series.forEachIndexed { i, _ ->
                     val l = levels[i].value
                     val line = Path().apply { moveTo(plot, l) }

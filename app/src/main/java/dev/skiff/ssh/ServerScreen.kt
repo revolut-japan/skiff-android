@@ -84,8 +84,8 @@ fun ServerScreen(data: AppData, states: Map<String, ServerState>, page: Screen.D
     val end = if (wide) bottomInset() + 76.dp * LocalBar.current.value.coerceIn(0f, 1f) else 0.dp
     CompositionLocalProvider(LocalContentColor provides cs.onSurface) {
         BoxWithConstraints(Modifier.fillMaxSize().clip(if (wide) RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp) else RoundedCornerShape(0.dp)).background(cs.surface).padding(top = topInset(), bottom = end)) {
-            // a phone on its side has no height to spare for a second bar
-            val low = maxHeight < 440.dp
+            // a phone on its side has no height to spare for a second bar, and beside the floating bar it takes more
+            val low = maxHeight < if (wide) 680.dp else 440.dp
             Column(Modifier.fillMaxSize()) {
                 Header(data, states, s, st, low) { Nav.push(Screen.Detail(it, pager.currentPage)) }
                 Readings(s, st, pager) { scope.launch { pager.animateScrollToPage(it) } }
@@ -149,7 +149,7 @@ private fun Header(data: AppData, states: Map<String, ServerState>, s: Server, s
         }
         if (low) {
             SpringIconButton({ Nav.terminal(s) }, tonal = true) { Icon(Icons.Default.Terminal, tr("打开终端", "Open terminal")) }
-            SpringIconButton({ Nav.push(Screen.Docker(s.id)) }) { Icon(Icons.Default.ViewInAr, "Docker") }
+            SpringIconButton({ Nav.push(Screen.Docker(s.id)) }, Modifier.padding(start = 6.dp)) { Icon(Icons.Default.ViewInAr, "Docker") }
         }
         Box {
             SpringIconButton({ menu = true }) { Icon(Icons.Default.MoreVert, tr("更多操作", "More actions")) }
@@ -189,8 +189,9 @@ private fun Readings(s: Server, st: ServerState, pager: PagerState, go: (Int) ->
                     val src = remember { MutableInteractionSource() }
                     val press = springy(src, true, 12.dp, 12.dp, 1.04f, .92f)
                     Column(press.modifier.width(cell).clip(press.shape).selectable(on, src, ripple(), role = Role.Tab) { go(i) }.padding(top = 8.dp, bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(name, color = if (on) cs.primary else cs.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        // the same height for Latin and Chinese names
+                        Box(Modifier.height(19.dp), Alignment.Center) { Text(name, color = if (on) cs.primary else cs.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+                        Row(Modifier.height(27.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (hot) Icon(Icons.Default.Warning, tr("超过告警线", "Above the alert level"), Modifier.padding(end = 2.dp).size(13.dp), tint = cs.error)
                             Text(value, color = if (hot) cs.error else if (on) cs.onSurface else cs.onSurface.copy(alpha = .75f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
