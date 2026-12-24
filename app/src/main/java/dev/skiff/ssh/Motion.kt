@@ -342,7 +342,7 @@ fun Modifier.appear(index: Int): Modifier {
     return graphicsLayer { scaleX = s; scaleY = s; alpha = a; translationY = (1 - s) * 220 }
 }
 
-/** Swaps icons with a springy pop, e.g. pause <-> follow. */
+/** Swaps icons with a springy pop. */
 @Composable
 fun MorphIcon(icon: ImageVector, desc: String?, modifier: Modifier = Modifier, tint: Color = LocalContentColor.current) {
     AnimatedContent(icon, transitionSpec = { scaleIn(Motion.fast(), .3f) + fadeIn(Motion.effects()) togetherWith scaleOut(Motion.default(), .3f) + fadeOut(Motion.effects()) }, label = "icon") { Icon(it, desc, modifier, tint) }

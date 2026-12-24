@@ -6,8 +6,8 @@
 
 | 版本 / Version | 支持 / 支援 / Supported |
 | ------- | ------------------ |
-| 1.1.x   | :white_check_mark: |
-| < 1.1   | :x:                |
+| 1.2.x   | :white_check_mark: |
+| < 1.2   | :x:                |
 
 ## 报告漏洞 / 回報漏洞 / Reporting a Vulnerability
 

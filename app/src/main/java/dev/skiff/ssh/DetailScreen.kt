@@ -132,7 +132,7 @@ fun DetailScreen(data: AppData, states: Map<String, ServerState>, id: String) {
                         StatusSeal(st.status)
                         Round(Icons.Default.Edit, tr("编辑", "Edit"), accent.sky) { Nav.push(Screen.Edit(id)) }
                         Round(Icons.Default.ViewInAr, "Docker", accent.teal) { Nav.push(Screen.Docker(id)) }
-                        Round(Icons.Default.GraphicEq, tr("实时监控", "Live view"), cs.primary) { Nav.live = id }
+                        Round(Icons.Default.MonitorHeart, tr("实时监控", "Live view"), cs.primary) { Nav.live = id }
                     }
                     Spacer(Modifier.height(16.dp))
                     if (m != null) Facts("${m.mem.toInt()}%" to tr("内存", "RAM"), "${m.disk.toInt()}%" to tr("磁盘", "disk"), m.load.substringBefore(' ') to tr("负载", "load"))

@@ -57,9 +57,6 @@ object Monitor {
     private val running = HashMap<String, Running>()
     private val flow = MutableStateFlow<Map<String, ServerState>>(emptyMap())
     val states: StateFlow<Map<String, ServerState>> = flow
-    /** Servers whose refresh the user has put on hold; not persisted, a restart resumes them. */
-    val paused = MutableStateFlow<Set<String>>(emptySet())
-    fun pause(id: String, on: Boolean) = paused.update { if (on) it + id else it - id }
     @Volatile private var foreground = false
     private lateinit var app: Application
 
@@ -91,7 +88,6 @@ object Monitor {
 
     @Synchronized
     fun retry(id: String) {
-        pause(id, false)
         set(id) { it.copy(status = Status.CONNECTING, error = null) }
         running.remove(id)?.let { r -> r.job.cancel(); r.link?.let { l -> appScope.launch(Dispatchers.IO) { l.close() } } }
         reconcile()
@@ -169,7 +165,7 @@ object Monitor {
             }
             // re-evaluated every second, so returning to the app refreshes at once
             var waited = 0
-            while (id in paused.value || waited < Store.now.settings.interval.coerceIn(1, 300).let { if (foreground) it else it.coerceAtLeast(60) }) { delay(1000); waited++ }
+            while (waited < Store.now.settings.interval.coerceIn(1, 300).let { if (foreground) it else it.coerceAtLeast(60) }) { delay(1000); waited++ }
         }
     }
 

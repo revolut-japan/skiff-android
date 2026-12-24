@@ -293,7 +293,7 @@ fun LogsScreen(s: Screen.Logs) {
     }
     LaunchedEffect(lines.lastOrNull()?.first, follow) { if (follow && lines.isNotEmpty()) state.scrollToItem(lines.size - 1) }
     LaunchedEffect(state.isScrollInProgress) { if (state.isScrollInProgress) follow = !state.canScrollForward }
-    Page(s.name, { SpringIconButton({ follow = !follow }) { MorphIcon(if (follow) Icons.Default.PauseCircle else Icons.Default.VerticalAlignBottom, tr("自动滚动", "Follow")) } }) {
+    Page(s.name, { SpringIconButton({ follow = !follow }) { MorphIcon(if (follow) Icons.Default.VerticalAlignBottom else Icons.Default.SwapVert, tr("自动滚动", "Follow")) } }) {
         Column {
             error?.let { Text(it, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error) }
             LazyColumn(state = state, contentPadding = PaddingValues(horizontal = 12.dp)) {

@@ -112,7 +112,8 @@ fun Cover(s: Server, st: ServerState, modifier: Modifier = Modifier, detailed: B
         val m = st.metrics
         when {
             st.status == Status.OFFLINE -> Icon(Icons.Default.CloudOff, null, Modifier.align(Alignment.Center).size(w * .46f), tint = Color.White)
-            m == null -> Text(s.title.take(1), Modifier.align(Alignment.Center), color = Color.White, fontSize = sp(.5f), lineHeight = sp(.6f), fontWeight = FontWeight.ExtraBold)
+            // the first sample has nothing to compare with, so its load is not known yet
+            m == null || st.history.isEmpty() -> Text(s.title.take(1), Modifier.align(Alignment.Center), color = Color.White, fontSize = sp(.5f), lineHeight = sp(.6f), fontWeight = FontWeight.ExtraBold)
             else -> Text("${m.cpu.toInt()}", Modifier.align(Alignment.Center), color = Color.White, fontSize = sp(.42f), lineHeight = sp(.5f), fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
         }
         if (detailed) {

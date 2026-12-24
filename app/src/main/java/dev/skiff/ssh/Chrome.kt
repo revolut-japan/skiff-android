@@ -133,23 +133,18 @@ private fun BarIcon(icon: ImageVector, label: String, on: Boolean, strong: Color
     ) { Icon(icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer) }
 }
 
-@Composable
-private fun SmallAction(icon: ImageVector, label: String, onClick: () -> Unit) =
-    SpringIconButton(onClick, Modifier.size(40.dp)) { MorphIcon(icon, label, Modifier.size(20.dp), MaterialTheme.colorScheme.onPrimaryContainer) }
-
-fun summary(st: ServerState, paused: Boolean): String {
+fun summary(st: ServerState): String {
     val m = st.metrics
     return when {
         st.status == Status.OFFLINE -> tr("离线", "Offline")
-        paused -> tr("已暂停", "Paused")
         m == null || st.status == Status.CONNECTING -> tr("连接中", "Connecting")
         else -> tr("内存 ${m.mem.toInt()}% · 磁盘 ${m.disk.toInt()}%", "RAM ${m.mem.toInt()}% · Disk ${m.disk.toInt()}%")
     }
 }
 
-/** The "now playing" pill: the server in focus, filled up to its CPU load. */
+/** The server in focus, filled up to its CPU load; opens the live view. */
 @Composable
-private fun NowPill(data: AppData, states: Map<String, ServerState>, strong: Color, wide: Boolean, modifier: Modifier) {
+private fun NowPill(data: AppData, states: Map<String, ServerState>, strong: Color, modifier: Modifier) {
     val s = Nav.focused(data, states)
     val cs = MaterialTheme.colorScheme
     val src = remember { MutableInteractionSource() }
@@ -162,7 +157,6 @@ private fun NowPill(data: AppData, states: Map<String, ServerState>, strong: Col
         return
     }
     val st = states[s.id] ?: ServerState()
-    val paused by Monitor.paused.collectAsState()
     val fill by animateFloatAsState((st.metrics?.cpu ?: 0f) / 100f, Motion.slow(), label = "fill")
     val ink = cs.primary.copy(alpha = .28f)
     Row(
@@ -173,11 +167,7 @@ private fun NowPill(data: AppData, states: Map<String, ServerState>, strong: Col
         Cover(s, st, Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)))
         Column(Modifier.weight(1f).padding(start = 8.dp, end = 6.dp)) {
             Text(s.title, Modifier.basicMarquee(iterations = 2), style = MaterialTheme.typography.labelLarge, color = cs.onPrimaryContainer, maxLines = 1)
-            Text(summary(st, s.id in paused), style = MaterialTheme.typography.labelSmall, color = cs.onPrimaryContainer.copy(alpha = .75f), maxLines = 1)
-        }
-        if (wide) {
-            SmallAction(if (s.id in paused) Icons.Default.PlayArrow else Icons.Default.Pause, tr("暂停或继续", "Pause or resume")) { Monitor.pause(s.id, s.id !in paused) }
-            if (data.servers.size > 1) SmallAction(Icons.Default.SkipNext, tr("下一台", "Next")) { Nav.step(data, s.id, 1)?.let { Nav.focus = it } }
+            Text(summary(st), style = MaterialTheme.typography.labelSmall, color = cs.onPrimaryContainer.copy(alpha = .75f), maxLines = 1)
         }
     }
 }
@@ -225,7 +215,7 @@ fun ServerMenu(s: Server, open: Boolean, terminal: Boolean = true, dismiss: () -
     DropdownMenu(open, dismiss, shape = RoundedCornerShape(22.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
         if (terminal) row(Icons.Default.Terminal, tr("打开终端", "Open terminal")) { Nav.terminal(s) }
         row(Icons.Default.ViewInAr, "Docker") { Nav.push(Screen.Docker(s.id)) }
-        row(Icons.Default.GraphicEq, tr("实时监控", "Live view")) { Nav.live = s.id }
+        row(Icons.Default.MonitorHeart, tr("实时监控", "Live view")) { Nav.live = s.id }
         row(Icons.Default.Notifications, tr("告警设置", "Alert settings")) { Nav.alertFor = s.id }
         row(Icons.Default.Edit, tr("编辑", "Edit")) { Nav.push(Screen.Edit(s.id)) }
         row(Icons.Default.Delete, tr("删除", "Delete"), true) { Nav.deleting = s.id }
@@ -247,7 +237,7 @@ fun FloatingBar(data: AppData, states: Map<String, ServerState>, t: State<Float>
         Row(Modifier.padding(6.dp).height(48.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
             BarIcon(Icons.Default.Home, tr("首页", "Home"), Nav.tab == 0, strong) { tab(0) }
             if (wide || detail == null) {
-                NowPill(data, states, strong, wide, Modifier.weight(1f))
+                NowPill(data, states, strong, Modifier.weight(1f))
                 BarIcon(Icons.Default.Terminal, tr("终端", "Terminal"), Nav.tab == 1, strong) { tab(1) }
                 BarIcon(Icons.Default.Handyman, tr("工具", "Tools"), Nav.tab == 2, strong) { tab(2) }
             }

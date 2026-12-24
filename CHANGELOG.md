@@ -1,5 +1,20 @@
 # 更新日志 Changelog
 
+## 1.2.0 — 2026-12-24
+
+- 界面按 Yoin 的设计语言重做：暖色渐变背景、圆体粗字、每台服务器有自己的异形底板和实时封面
+- 新首页：动态卡片、服务器、近期负载热图、工具箱、命令卡片、占用最高的进程、终端会话和分组，可自行排序和隐藏
+- 底栏改为悬浮胶囊：显示当前服务器和 CPU 占用，下滑收起，内容在底栏后化成网点
+- 新详情页：上滑时封面拆成条纹收进页头，指标逐行显示，点按展开曲线
+- 新增“正在监控”全屏页：左右滑动封面切换服务器，拖动竖条设置 CPU 告警线
+- 折叠屏和平板改为左右双栏，分隔条可拖动
+- 首次打开封面不再短暂显示 0%
+
+A redesign in the spirit of Yoin: live covers, a floating bar, a full-screen live view, a page that folds its cover into the header, and two draggable panes on large screens.
+
+升级说明：使用“壁纸取色”的会改为新的默认配色，可在 设置 → 主题配色 里改回。
+Upgrading: the wallpaper palette is replaced by the new default once; switch back in Settings → Colour palette.
+
 ## 1.1.0 — 2026-12-24
 
 - 新增 SSH 密钥管理：导入密钥文件（OpenSSH、PEM、PKCS#8、PuTTY `.ppk`，支持口令）、粘贴、生成 Ed25519 / RSA 4096

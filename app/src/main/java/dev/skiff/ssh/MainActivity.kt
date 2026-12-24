@@ -82,7 +82,6 @@ object Nav {
     fun push(s: Screen) { live = null; if (s is Screen.Detail) { focus = s.id; if (stack.lastOrNull() is Screen.Detail) pop() }; stack += s }
     fun pop() { if (stack.isNotEmpty()) stack.removeAt(stack.size - 1) }
     fun terminal(s: Server) { focus = s.id; live = null; stack.clear(); Sessions.open(s); tab = 1 }
-    fun step(data: AppData, id: String, by: Int): String? = data.servers.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let { data.servers[Math.floorMod(it + by, data.servers.size)].id }
     fun focused(data: AppData, states: Map<String, ServerState>): Server? =
         data.servers.find { it.id == focus } ?: data.servers.find { states[it.id]?.status == Status.ONLINE } ?: data.servers.firstOrNull()
 }

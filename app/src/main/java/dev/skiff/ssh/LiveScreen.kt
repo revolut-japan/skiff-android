@@ -2,13 +2,7 @@ package dev.skiff.ssh
 
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.*
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -20,6 +14,8 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -46,7 +42,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.drop
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -75,7 +71,7 @@ fun BoxScope.LiveHost(data: AppData, states: Map<String, ServerState>) {
                 clip = translationY > 0f
             }.clickable(swallow, null) { }
                 .draggable(rememberDraggableState { drag = (drag + it).coerceAtLeast(0f) }, Orientation.Vertical, onDragStopped = { v -> if (drag > h * .2f || v > 1800) Nav.live = null else drag = 0f })
-        ) { Live(data, s, states[s.id] ?: ServerState()) { up.value } }
+        ) { Live(data, states, s) { up.value } }
     }
 }
 
@@ -158,37 +154,39 @@ private fun ThresholdSlider(s: Server, modifier: Modifier, glow: (Offset?) -> Un
     }
 }
 
-/** Main switch: the word, the width and the colour all follow the state. */
+/** The one thing people come here for, as the largest button on the page. */
 @Composable
-private fun PauseButton(paused: Boolean, color: Color, onClick: () -> Unit) {
+private fun TerminalButton(color: Color, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
     val s = springy(src, true, 26.dp, 14.dp, 1.08f, .9f)
     val spot = remember { Spot() }
-    Box(
-        Modifier.track(spot).then(s.modifier).height(52.dp).clip(s.shape).background(color).clickable(src, ripple(), onClick = rememberTap(true, spot, color, onClick)).animateContentSize(Motion.fast()).padding(horizontal = 22.dp),
-        Alignment.Center
+    Row(
+        Modifier.track(spot).then(s.modifier).height(52.dp).clip(s.shape).background(color).clickable(src, ripple(), onClick = rememberTap(true, spot, color, onClick)).padding(horizontal = 22.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        AnimatedContent(paused, transitionSpec = { scaleIn(Motion.fast(), .7f) + fadeIn(Motion.effects()) togetherWith fadeOut(Motion.effects()) }, label = "word") {
-            Text(if (it) tr("继续", "RESUME") else tr("暂停", "PAUSE"), color = color.ink(), style = MaterialTheme.typography.titleLarge, maxLines = 1, softWrap = false)
-        }
+        Icon(Icons.Default.Terminal, null, tint = color.ink())
+        Text(tr("终端", "Terminal"), Modifier.padding(start = 10.dp), color = color.ink(), style = MaterialTheme.typography.titleLarge, maxLines = 1, softWrap = false)
     }
 }
 
 @Composable
-private fun Live(data: AppData, s: Server, st: ServerState, rise: () -> Float) {
+private fun Live(data: AppData, states: Map<String, ServerState>, s: Server, rise: () -> Float) {
+    val st = states[s.id] ?: ServerState()
     val cs = MaterialTheme.colorScheme
     val a = accents()
     val act = LocalContext.current as? MainActivity
-    val held by Monitor.paused.collectAsStateWithLifecycle()
-    val paused = s.id in held
+    val online = st.status == Status.ONLINE
+    // swiping the cover moves through the servers
+    val pager = rememberPagerState(data.servers.indexOfFirst { it.id == s.id }.coerceAtLeast(0)) { data.servers.size }
+    LaunchedEffect(s.id) { data.servers.indexOfFirst { it.id == s.id }.let { if (it >= 0 && it != pager.currentPage && !pager.isScrollInProgress) pager.scrollToPage(it) } }
+    LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.drop(1).collect { p -> Store.now.servers.getOrNull(p)?.let { if (Nav.live != null) Nav.live = it.id } } }
     var glow by remember { mutableStateOf<Offset?>(null) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val main = if (cs.surface.luminance() < .3f) cs.primaryContainer else lerp(cs.primary, artColor("skiff"), .15f)
-    fun step(by: Int) { Nav.step(data, s.id, by)?.let { Nav.live = it } }
 
     val art: @Composable (Modifier) -> Unit = { m ->
-        AnimatedContent(s, m, transitionSpec = { scaleIn(Motion.default(), .86f) + fadeIn(Motion.effects()) togetherWith fadeOut(Motion.effects()) }, contentKey = { it.id }, label = "cover") { x ->
-            Cover(x, if (x.id == s.id) st else ServerState(), Modifier.fillMaxSize().graphicsLayer { val k = .55f + .45f * rise(); scaleX = k; scaleY = k; transformOrigin = TransformOrigin(.1f, .7f) }.clip(RoundedCornerShape(18.dp)), true)
+        HorizontalPager(pager, m.graphicsLayer { val k = .55f + .45f * rise(); scaleX = k; scaleY = k; transformOrigin = TransformOrigin(.1f, .7f) }, pageSpacing = 14.dp) { i ->
+            data.servers.getOrNull(i)?.let { x -> Cover(x, states[x.id] ?: ServerState(), Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)), true) }
         }
     }
     val rail: @Composable (Modifier) -> Unit = { m ->
@@ -222,38 +220,39 @@ private fun Live(data: AppData, s: Server, st: ServerState, rise: () -> Float) {
     }
     val controls: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PauseButton(paused, main) { Monitor.pause(s.id, !paused) }
-            if (data.servers.size > 1) Round(Icons.Default.SkipNext, tr("下一台", "Next"), main, 52.dp) { step(1) }
+            TerminalButton(main) { Nav.terminal(s) }
             Spacer(Modifier.weight(1f))
             Round(Icons.Default.Refresh, tr("重新连接", "Reconnect"), a.sky, 52.dp) { Monitor.retry(s.id) }
         }
-        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (data.servers.size > 1) Round(Icons.Default.SkipPrevious, tr("上一台", "Previous"), lerp(a.teal, cs.surface, .2f), 52.dp) { step(-1) }
+        Row(Modifier.padding(top = 12.dp)) {
             Column(Modifier.weight(1f)) {
-                WaveLevel((st.metrics?.cpu ?: 0f) / 100f, !paused && st.status == Status.ONLINE, Modifier.fillMaxWidth())
+                WaveLevel((st.metrics?.cpu ?: 0f) / 100f, online, Modifier.fillMaxWidth())
                 Row {
                     Text("CPU ${st.metrics?.cpu?.toInt() ?: 0}%", Modifier.weight(1f), color = cs.primary, style = MaterialTheme.typography.labelMedium)
-                    Text(summary(st, paused), color = cs.primary, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End, maxLines = 1)
+                    Text(summary(st), color = cs.primary, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End, maxLines = 1)
                 }
             }
         }
         Text(s.group.ifBlank { "${s.user}@${s.host}" }, Modifier.padding(top = 10.dp), color = cs.primary, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(s.title, Modifier.basicMarquee(iterations = 2), style = MaterialTheme.typography.headlineLarge, maxLines = 1)
         PillGroup(listOf(
-            Triple(Icons.Default.Terminal, tr("终端", "Terminal")) { Nav.terminal(s) },
             Triple(Icons.Default.ViewInAr, "Docker") { Nav.push(Screen.Docker(s.id)) },
+            Triple(Icons.Default.Notifications, tr("告警", "Alerts")) { Nav.alertFor = s.id },
             Triple(Icons.Default.Edit, tr("编辑", "Edit")) { Nav.push(Screen.Edit(s.id)) },
         ), main, Modifier.padding(top = 10.dp))
     }
 
     CompositionLocalProvider(LocalContentColor provides cs.onSurface) {
-        Pools(paused, glow, Modifier.fillMaxSize())
+        Pools(!online, glow, Modifier.fillMaxSize())
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(screenInsets).padding(horizontal = 22.dp, vertical = 8.dp)) {
             val side = maxWidth > 600.dp || maxHeight < 560.dp
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
                     SpringIconButton({ Nav.live = null }) { Icon(Icons.Default.KeyboardArrowDown, tr("收起", "Collapse"), tint = cs.primary) }
                     Text(tr("正在监控", "NOW MONITORING"), Modifier.weight(1f).padding(start = 8.dp), color = cs.primary.copy(alpha = .8f), style = MaterialTheme.typography.labelMedium)
+                    if (data.servers.size > 1) Row(Modifier.clearAndSetSemantics { contentDescription = tr("第 ${pager.currentPage + 1} 台，共 ${data.servers.size} 台，左右滑动封面切换", "Server ${pager.currentPage + 1} of ${data.servers.size}, swipe the cover to switch") }.padding(end = 6.dp), Arrangement.spacedBy(6.dp)) {
+                        repeat(data.servers.size.coerceAtMost(12)) { i -> Box(Modifier.size(7.dp).background(a.teal.copy(alpha = if (i == pager.currentPage) 1f else .28f), CircleShape)) }
+                    }
                 }
                 if (side) Row(Modifier.fillMaxSize(), Arrangement.spacedBy(28.dp)) {
                     val c = minOf(this@BoxWithConstraints.maxWidth * .46f, this@BoxWithConstraints.maxHeight - 60.dp)

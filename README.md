@@ -19,8 +19,8 @@ Connects straight to your **Linux servers**, needs **nothing installed** on them
 
 <p align="center">
   <img src="docs/images/dashboard.webp" width="19%" alt="仪表盘 Dashboard">
-  <img src="docs/images/terminal.webp" width="19%" alt="终端 Terminal">
-  <img src="docs/images/keys.webp" width="19%" alt="SSH 密钥 SSH keys">
+  <img src="docs/images/detail.webp" width="19%" alt="服务器详情 Server page">
+  <img src="docs/images/live.webp" width="19%" alt="正在监控 Live view">
   <img src="docs/images/dark.webp" width="19%" alt="纯黑主题 Pure black theme">
   <img src="docs/images/motion.gif" width="19%" alt="动效 Motion">
 </p>
@@ -38,8 +38,9 @@ Connects straight to your **Linux servers**, needs **nothing installed** on them
 | 多级跳板机，本地与远程 SSH 隧道 | Chained bastions, local and remote SSH tunnels |
 | Lens：识别终端和日志里的 IP、域名、网址、权限串，点按后才查询 | Lens: spots IPs, domains, URLs and permissions; looks things up only when tapped |
 | 工具：DNS、WHOIS、TLS、IP、子网、Cron、正则、进制、时间戳、权限、命令速查 | Tools: DNS, WHOIS, TLS, IP, subnet, cron, regex, bases, timestamps, permissions, references |
-| Material You 壁纸取色、6 种配色、浅色 / 深色 / 纯黑 | Material You colours, 6 palettes, light / dark / pure black |
-| 弹簧动效，适配手机、折叠屏和平板 | Spring-based motion; phones, foldables and tablets |
+| 7 种配色或 Material You 壁纸取色，浅色 / 深色 / 纯黑 | 7 palettes or Material You colours, light / dark / pure black |
+| 每台服务器有实时封面，首页版块可排序和隐藏 | A live cover for every server; home sections can be reordered and hidden |
+| 弹簧动效；折叠屏和平板为可拖动的双栏 | Spring-based motion; draggable two-pane layout on foldables and tablets |
 | 简体中文与英文 | Simplified Chinese and English |
 | 加密备份与恢复，可存到 Google Drive | Encrypted backup and restore, including to Google Drive |
 
@@ -101,8 +102,8 @@ app/src/main/java/dev/skiff/ssh
   Monitor.kt  Metrics.kt       # 采集、解析、告警、后台服务 polling, parsing, alerts
   Term.kt  TerminalView.kt     # 终端仿真与绘制 terminal emulator and view
   Store.kt  Model.kt           # 加密存储与数据结构 encrypted storage and models
-  Motion.kt                    # 弹簧动效组件 spring motion components
-  *Screen.kt  Dashboard.kt     # 界面 UI
+  Motion.kt  Chrome.kt  Art.kt # 动效、底栏、封面图形 motion, floating bar, cover art
+  *Screen.kt                   # 界面 UI
 app/src/test                   # 单元测试 unit tests
 app/src/androidTest            # 端到端测试 end-to-end tests
 docs/                          # 文档 documentation
@@ -126,6 +127,10 @@ docs/                          # 文档 documentation
 **禁止转卖**：不得出售本软件，或提供价值主要来自本软件功能的付费产品与服务。以 [LICENSE](LICENSE) 为准。
 
 **No resale**: you may not sell the software, or a product or service whose value derives substantially from it. [LICENSE](LICENSE) governs.
+
+界面参考了播放器 Yoin 的设计语言，代码与图形均为原创，与 Yoin 无关联。字体为 Google Sans Flex 的精简版本，按 [SIL OFL 1.1](licenses/GoogleSansFlex-OFL.txt) 授权。
+
+The interface takes cues from the Yoin player; code and artwork are original and the projects are unrelated. The typeface is a subset of Google Sans Flex under the [SIL OFL 1.1](licenses/GoogleSansFlex-OFL.txt).
 
 ---
 
