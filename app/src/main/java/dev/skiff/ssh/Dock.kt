@@ -100,7 +100,8 @@ fun Dock(data: AppData, states: Map<String, ServerState>, t: State<Float>, modif
             val k = t.value.coerceIn(0f, 1f)
             val r = (size.width - (STERN + BOW).toPx()) * (.47f + .012f * bob())
             val o = Offset((size.width + (STERN - BOW).toPx()) / 2, size.height - 1.dp.toPx())
-            if (k > 0f) withTransform({ scale(1f, 7.dp.toPx() / r, o) }) {
+            val flat = 7.dp.toPx() / r
+            if (k > 0f) withTransform({ scale(1f, flat, o) }) {
                 drawCircle(Brush.radialGradient(0f to Color.Black.copy(alpha = (.42f + .05f * bob()) * k), .6f to Color.Black.copy(alpha = .26f * k), 1f to Color.Transparent, center = o, radius = r), r, o)
             }
         }
