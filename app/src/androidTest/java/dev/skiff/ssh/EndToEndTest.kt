@@ -27,8 +27,10 @@ class EndToEndTest {
     private var shot = 0
 
     private fun snap(name: String) { Thread.sleep(1200); ui.takeScreenshot(File(ctx.getExternalFilesDir(null), "%02d-%s.png".format(++shot, name))) }
-    private fun text(t: String, ms: Long = 20_000) = ui.wait(Until.findObject(By.textContains(t)), ms) ?: run { snap("missing"); throw AssertionError("not on screen: $t") }
-    private fun desc(t: String, ms: Long = 20_000) = ui.wait(Until.findObject(By.desc(t)), ms) ?: run { snap("missing"); throw AssertionError("not on screen: $t") }
+    /** The emulator's own launcher sometimes hangs and covers everything with a dialog. */
+    private fun unblock() { ui.findObject(By.res("android", "aerr_wait"))?.let { runCatching { it.click() }; Thread.sleep(800) } }
+    private fun text(t: String, ms: Long = 20_000) = unblock().let { ui.wait(Until.findObject(By.textContains(t)), ms) } ?: run { snap("missing"); throw AssertionError("not on screen: $t") }
+    private fun desc(t: String, ms: Long = 20_000) = unblock().let { ui.wait(Until.findObject(By.desc(t)), ms) } ?: run { snap("missing"); throw AssertionError("not on screen: $t") }
     /** Live updates can recycle a node between finding and clicking it. */
     private fun tap(find: () -> androidx.test.uiautomator.UiObject2) {
         repeat(5) { try { find().click(); return } catch (e: androidx.test.uiautomator.StaleObjectException) { Thread.sleep(300) } }
