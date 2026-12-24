@@ -101,7 +101,7 @@ fun ServerScreen(data: AppData, states: Map<String, ServerState>, page: Screen.D
             HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), key = { it }) { i ->
                 val sea = seas[i]
                 Submerged(sea) {
-                    SeaList(sea, live, rememberLazyListState(), 12.dp + if (low) bottomInset() else 0.dp, 28.dp + if (low) bottomInset() else 0.dp) {
+                    SeaList(sea, live, rememberLazyListState(), bottomInset() + if (low) 12.dp else 5.dp, bottomInset() + if (low) 28.dp else 136.dp) {
                         val m = st.metrics
                         val look = Look(sea, hull, dark, live)
                         when {
@@ -118,8 +118,8 @@ fun ServerScreen(data: AppData, states: Map<String, ServerState>, page: Screen.D
                     }
                 }
             }
-            if (!low) Actions(s, st, sand)
         }
+        if (!low) ServerBar(s, st, seas[pager.targetPage], Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -237,34 +237,6 @@ private fun Trouble(s: Server, st: ServerState) {
             if (st.metrics != null) Text(tr("下面是断开前的数据", "Showing the last known values"), color = cs.onErrorContainer.copy(alpha = .8f), style = MaterialTheme.typography.bodySmall)
         }
         SpringButton({ Monitor.retry(s.id) }) { Text(tr("重新连接", "Reconnect")) }
-    }
-}
-
-/** Always in reach of the thumb and never on top of the content. */
-@Composable
-private fun Actions(s: Server, st: ServerState, back: Color) {
-    val cs = MaterialTheme.colorScheme
-    val bright = if (isDark(Store.now.settings)) cs.primary else cs.inversePrimary
-    val running = Sessions.list.lastOrNull { it.server.id == s.id && it.status != Status.OFFLINE }
-    CapType { Row(Modifier.fillMaxWidth().background(back).padding(horizontal = 12.dp, vertical = 10.dp).padding(bottom = bottomInset()).height(58.dp), Arrangement.spacedBy(10.dp)) {
-        BarButton(Icons.Default.Terminal, if (running != null) tr("回到终端", "Back to terminal") else tr("终端", "Terminal"), tr("打开终端", "Open terminal"), bright, FEATHERY, Modifier.weight(1.7f)) {
-            if (running != null) Nav.resume(running) else Nav.terminal(s)
-        }
-        BarButton(Icons.Default.ViewInAr, "Docker" + (st.info?.docker?.let { "  $it" } ?: ""), "Docker", Color.White.copy(alpha = .2f), Color.White, Modifier.weight(1f)) { Nav.push(Screen.Docker(s.id)) }
-    } }
-}
-
-private val FEATHERY = Color(0xFF1B1210)
-
-@Composable
-private fun BarButton(icon: ImageVector, label: String, desc: String, color: Color, ink: Color, modifier: Modifier, onClick: () -> Unit) {
-    val src = remember { MutableInteractionSource() }
-    val s = springy(src, true, 24.dp, 14.dp, 1.03f, .92f)
-    Surface(rememberTap(false, remember { Spot() }, Color.Unspecified, onClick), modifier.then(s.modifier).fillMaxHeight().semantics { contentDescription = desc }, shape = s.shape, color = color, contentColor = ink, interactionSource = src) {
-        Row(Modifier.padding(horizontal = 12.dp), Arrangement.Center, Alignment.CenterVertically) {
-            Icon(icon, null, Modifier.size(22.dp))
-            Text(label, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false)
-        }
     }
 }
 

@@ -2,10 +2,11 @@
 
 ## 1.3.1 — 2026-12-24
 
-悬浮底栏 A floating bottom bar
+悬浮底栏 Floating bottom bars
 
 - **底栏悬浮在页面上**：潜水艇离开海床，四周都能看到页面内容，艇身随水波轻轻起伏，影子落在海床上 the submarine floats above the sea bed with the page visible all around it, bobs in the swell and casts a shadow
-- **折叠屏和平板**：打开双栏时，底栏只悬浮在左侧列表上，右侧页面用满整个高度；服务器页在右侧也有“终端”和“Docker”大按钮 beside an open page the bar floats over the list only, so the page gets the full height and its own Terminal and Docker buttons
+- **服务器页的“终端”和“Docker”**也换成悬浮的潜水艇，不再垫一条深色底：亮灯的长窗进入终端，艇身颜色跟随当前读数页，列表可以滚到它后面 Terminal and Docker on the page of a server now float the same way: the lit window leads to the terminal, the hull takes the colour of the reading on show
+- **折叠屏和平板**：打开双栏时，底栏只悬浮在左侧列表上，右侧页面用满整个高度，并有自己的“终端”和“Docker” beside an open page the bar floats over the list only, so the page gets the full height and its own Terminal and Docker
 - 屏幕较窄时，底栏长窗只显示 CPU，不再出现被截断的内存读数 on narrow screens the long window shows the CPU only instead of a cut off second value
 
 ## 1.3.0 — 2026-12-24
