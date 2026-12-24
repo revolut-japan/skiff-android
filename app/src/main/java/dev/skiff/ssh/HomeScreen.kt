@@ -157,7 +157,6 @@ private fun when_(st: ServerState) = when (st.status) {
 @Composable
 private fun Activity(data: AppData, states: Map<String, ServerState>) {
     fun st(s: Server) = states[s.id] ?: ServerState()
-    // coarse load steps, so that the cards don't trade places on every sample
     // ranked by load once, not on every reading: cards that trade places under a finger open the wrong server
     val offline = data.servers.filter { st(it).status == Status.OFFLINE }.map { it.id }
     val loaded = data.servers.all { st(it).metrics != null || it.id in offline }

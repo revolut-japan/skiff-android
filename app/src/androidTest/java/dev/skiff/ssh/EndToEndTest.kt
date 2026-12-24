@@ -279,7 +279,7 @@ class EndToEndTest {
         desc("CPU 告警线").visibleBounds.let { r -> ui.swipe(r.centerX(), r.bottom - 30, r.centerX(), r.top + 20, 45) }
         until("threshold") { Store.now.servers.first { it.id == "a" }.alert.let { it.enabled && it.cpu >= 90 } }
         snap("live"); Thread.sleep(500)
-        text("CPU %").visibleBounds.let { r -> ui.swipe(ui.displayWidth * 2 / 5, r.bottom + 60, ui.displayWidth / 12, r.bottom + 60, 12) } until("swiped to the next server") { Nav.live == "b" }; Thread.sleep(600); snap("live-next")
+        text("CPU %").visibleBounds.let { r -> ui.swipe(ui.displayWidth * 2 / 5, r.bottom + 60, ui.displayWidth / 12, r.bottom + 60, 12) }; until("swiped to the next server") { Nav.live == "b" }; Thread.sleep(600); snap("live-next")
         ui.pressBack(); Thread.sleep(700)
         tap { desc("更多操作") }; Thread.sleep(400); snap("menu"); tap { text("删除") }; Thread.sleep(700); snap("delete"); tap { text("取消") }; Thread.sleep(400)
         press(desc("打开终端"), 200)
