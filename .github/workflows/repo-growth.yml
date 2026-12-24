@@ -1,0 +1,14 @@
+name: Update repository growth
+on:
+  schedule: [{ cron: "37 4 * * *" }]
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: repo-growth, cancel-in-progress: false }
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # third-party action with write access: pinned to the reviewed commit (v1)
+      - uses: MacRimi/repo-growth@aa67f0c60a4d2c83750b36ebaeb29198a010161b
+        with: { title: Skiff growth, output: assets/repo-growth.svg, metrics: "stars,forks,downloads" }

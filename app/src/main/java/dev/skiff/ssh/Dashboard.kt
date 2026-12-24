@@ -57,7 +57,7 @@ fun DashboardScreen(data: AppData) {
     val full: androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
 
     LazyVerticalGrid(
-        GridCells.Adaptive(340.dp), contentPadding = PaddingValues(16.dp),
+        GridCells.Adaptive(300.dp), contentPadding = PaddingValues(16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item(span = full) { Overview(data, states) }
@@ -85,7 +85,7 @@ fun DashboardScreen(data: AppData) {
     }
     alertFor?.let { AlertDialogFor(it) { alertFor = null } }
     deleting?.let { s ->
-        Confirm(tr("删除 ${s.title}？", "Delete ${s.title}?"), tr("会同时删除它的密码、密钥和隧道配置。", "Its credentials and tunnels are deleted too."), { deleting = null }) {
+        Confirm(tr("删除 ${s.title}？", "Delete ${s.title}?"), tr("会同时删除它的密码和隧道配置，密钥列表里的密钥会保留。", "Its password and tunnels are deleted too. Keys in the key list stay."), { deleting = null }) {
             data.tunnels.filter { it.serverId == s.id }.forEach { Tunnels.stop(it.id) }
             Store.update { d ->
                 d.copy(
@@ -417,7 +417,7 @@ fun EditScreen(data: AppData, page: Screen.Edit) {
                 trailingIcon = { SpringIconButton({ show = !show }) { MorphIcon(if (show) Icons.Default.VisibilityOff else Icons.Default.Visibility, tr("显示或隐藏", "Show or hide")) } })
             AnimatedVisibility(byKey, enter = expandVertically(Motion.default()) + fadeIn(Motion.effects()), exit = shrinkVertically(Motion.default()) + fadeOut(Motion.effects())) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (data.keys.isNotEmpty()) Pick(tr("使用密钥", "Key"), data.keys.map<SshKey, Pair<String?, String>> { it.id to "${it.name} · ${it.type.removePrefix("ssh-")}" }, keyId) { edit(s.copy(keyId = it)) }
+                    if (data.keys.isNotEmpty()) Pick(if (keyId == null) tr("请选择密钥", "Choose a key") else tr("使用密钥", "Key"), data.keys.map<SshKey, Pair<String?, String>> { it.id to "${it.name} · ${it.type.removePrefix("ssh-")}" }, keyId) { edit(s.copy(keyId = it)) }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SpringTonalButton(import) { Icon(Icons.Default.FileOpen, null, Modifier.size(18.dp)); Text(tr(" 导入密钥文件", " Import key file")) }
                         SpringTextButton({ Nav.push(Screen.KeyList) }) { Text(tr("管理密钥", "Manage keys")) }
