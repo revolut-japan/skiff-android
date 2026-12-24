@@ -194,4 +194,77 @@ class EndToEndTest {
             ins.runOnMainSync { Nav.pop() }
         }
     }
+
+    private fun open(data: AppData, tab: Int = 0) {
+        Configurator.getInstance().waitForIdleTimeout = 300
+        Store.update { data }
+        ins.runOnMainSync { Nav.stack.clear(); Nav.tab = tab }
+        ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /** Key file from storage through the real system picker, public key installation, and a password typed on demand. */
+    @Test fun keysAndPrompts() {
+        shot = 40
+        val pw = args.getString("pw")!!
+        val s = Server(id = "k", name = "密钥测试", host = "10.0.2.2", port = 2222, user = "skiff", password = pw)
+        open(AppData(servers = listOf(s), settings = Settings(lang = "zh", theme = "light")))
+        ins.runOnMainSync { Nav.push(Screen.KeyList) }
+        text("还没有密钥"); snap("keys-empty")
+        tap { text("导入文件") }
+        if (ui.wait(Until.findObject(By.textContains("ci_key")), 6000) == null) {
+            tap { desc("Show roots") }; Thread.sleep(800); tap { text("Downloads") }
+        }
+        tap { text("ci_key") }
+        text("ssh-ed25519"); snap("keys-imported")
+        val imported = Store.now.keys.single()
+        SshLink.open(s.copy(password = "", keyId = imported.id)).close()
+
+        val mine = Keys.save(Keys.generate("手机", false))
+        text("手机")
+        Keys.install(mine, s); Keys.install(mine, s)
+        assertEquals(mine.id, Store.now.servers.single().keyId)
+        val l = SshLink.open(s.copy(password = "", keyId = mine.id))
+        try { assertEquals("1", l.exec("grep -c '${mine.publicKey.split(' ')[1]}' ~/.ssh/authorized_keys").trim()) } finally { l.close() }
+        SshLink.open(s.copy(password = "", keyId = Keys.save(Keys.generate("rsa", true)).also { Keys.install(it, s) }.id)).close()
+        snap("keys-list")
+
+        // no stored password: the terminal asks, and monitoring picks the answer up
+        Store.update { it.copy(servers = listOf(s.copy(password = "", keyId = null))) }
+        ins.runOnMainSync { Nav.stack.clear(); Sessions.open(Store.now.servers.single()); Nav.tab = 1 }
+        text("输入密码"); snap("ask-password")
+        ui.wait(Until.findObject(By.clazz("android.widget.EditText")), 5000).text = pw
+        tap { ui.wait(Until.findObject(By.text("登录")), 5000) }
+        until("prompted login") { Sessions.current?.status == Status.ONLINE }
+        until("monitor uses it") { Monitor.states.value["k"]?.status == Status.ONLINE }
+        assertEquals("", Store.now.servers.single().password)
+        ins.runOnMainSync { Sessions.close(Sessions.current!!); Nav.tab = 0 }
+        Ask.passwords.clear()
+
+        // the form keeps its draft while the key list is open
+        ins.runOnMainSync { Nav.push(Screen.Edit(null)) }; text("主机")
+        ui.wait(Until.findObjects(By.clazz("android.widget.EditText")), 5000)[1].text = "ssh -p 2222 skiff@10.0.2.2"
+        text("2222"); tap { text("密钥登录") }; text("导入密钥文件"); snap("form-key")
+        ins.runOnMainSync { Nav.push(Screen.KeyList) }; text("安装到服务器"); ui.pressBack(); text("10.0.2.2")
+        ins.runOnMainSync { Nav.stack.clear() }
+    }
+
+    /** Slow walk through the animated controls; e2e.sh records the screen meanwhile. */
+    @Test fun motionTour() {
+        shot = 60
+        val pw = args.getString("pw")!!
+        val a = Server(id = "a", name = "东京 · 主站", host = "10.0.2.2", port = 2222, user = "skiff", password = pw, group = "生产")
+        open(AppData(servers = listOf(a, a.copy(id = "b", name = "法兰克福 · 备份", group = "备份")), settings = Settings(lang = "zh", theme = "light", palette = args.getString("palette") ?: "dynamic")))
+        until("online") { Monitor.states.value["a"]?.info != null && Monitor.states.value["b"]?.info != null }
+        Thread.sleep(6000); snap("home")
+        fun press(o: androidx.test.uiautomator.UiObject2, ms: Int = 350) { val c = o.visibleCenter; ui.swipe(c.x, c.y, c.x, c.y, ms / 5); Thread.sleep(500) }
+        press(text("生产")); press(text("全部"))
+        for (t in listOf("终端", "工具", "设置", "仪表盘")) { press(desc(t), 200); Thread.sleep(300); if (t != "仪表盘") snap("tab-$t") }
+        press(desc("删除"), 450); Thread.sleep(700); snap("delete"); tap { text("取消") }; Thread.sleep(400)
+        press(desc("打开终端"), 200)
+        until("shell") { Sessions.current?.status == Status.ONLINE }
+        Thread.sleep(800); for (t in listOf("Esc", "Ctrl", "Ctrl", "Alt", "Alt")) press(text(t), 250)
+        snap("shell")
+        ins.runOnMainSync { Sessions.close(Sessions.current!!); Nav.tab = 0 }
+        Thread.sleep(500)
+    }
 }

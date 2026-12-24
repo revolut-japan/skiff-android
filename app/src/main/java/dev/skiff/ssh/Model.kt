@@ -31,6 +31,9 @@ data class Server(
     val password: String = "",
     val privateKey: String = "",
     val passphrase: String = "",
+    val keyId: String? = null,
+    /** Sent to the shell right after a terminal opens. */
+    val startup: String = "",
     val group: String = "",
     val bastionId: String? = null,
     val alert: AlertCfg = AlertCfg(),
@@ -38,6 +41,17 @@ data class Server(
     val title get() = name.ifBlank { host }
     val hostAlias get() = "[$host]:$port"
 }
+
+@Serializable
+data class SshKey(
+    val id: String = newId(),
+    val name: String = "",
+    val type: String = "",
+    val fingerprint: String = "",
+    val publicKey: String = "",
+    val privateKey: String = "",
+    val passphrase: String = "",
+)
 
 @Serializable
 data class Tunnel(
@@ -73,6 +87,7 @@ data class AppData(
     val version: Int = 1,
     val servers: List<Server> = emptyList(),
     val tunnels: List<Tunnel> = emptyList(),
+    val keys: List<SshKey> = emptyList(),
     /** host alias -> base64 of the pinned public host key */
     val hostKeys: Map<String, String> = emptyMap(),
     val settings: Settings = Settings(),

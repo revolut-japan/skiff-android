@@ -130,4 +130,59 @@ class LogicTest {
         assertThrows(javax.crypto.AEADBadTagException::class.java) { Backup.open(b, "wrong") }
         assertFalse(String(b, Charsets.ISO_8859_1).contains("password"))
     }
+
+    private fun keygen(vararg a: String): ByteArray {
+        val d = java.nio.file.Files.createTempDirectory("k").toFile(); val f = java.io.File(d, "id")
+        val p = ProcessBuilder(listOf("ssh-keygen", "-q", "-f", f.path) + a).redirectErrorStream(true).start()
+        assertEquals(p.inputStream.bufferedReader().readText(), 0, p.waitFor())
+        val pub = java.io.File(d, "id.pub").readText().split(' ')[1]
+        return f.readBytes().also { last = pub; lastFile = f }
+    }
+    private var last = ""
+    private var lastFile = java.io.File("")
+
+    @Test fun readsCommonKeyFiles() {
+        for (a in listOf(
+            arrayOf("-t", "ed25519", "-N", ""), arrayOf("-t", "rsa", "-b", "2048", "-N", ""), arrayOf("-t", "rsa", "-b", "2048", "-m", "PEM", "-N", ""),
+            arrayOf("-t", "ecdsa", "-N", ""), arrayOf("-t", "rsa", "-b", "2048", "-m", "PKCS8", "-N", ""),
+        )) {
+            val k = Keys.parse("k", keygen(*a), "")
+            assertEquals(a.joinToString(" "), last, k.publicKey.split(' ')[1]); assertTrue(k.fingerprint.startsWith("SHA256:"))
+        }
+        assertThrows(IllegalArgumentException::class.java) { Keys.parse("k", java.io.File(lastFile.path + ".pub").readBytes(), "") }
+        assertThrows(IllegalArgumentException::class.java) { Keys.parse("k", "hello".toByteArray(), "") }
+        assertThrows(IllegalArgumentException::class.java) { Keys.parse("k", ByteArray(0), "") }
+    }
+    @Test fun protectedKeysAskForPassphrase() {
+        for (a in listOf(arrayOf("-t", "ed25519"), arrayOf("-t", "rsa", "-b", "2048", "-m", "PEM"))) {
+            val b = keygen(*a, "-N", "s3cret")
+            assertFalse(assertThrows(NeedPassphrase::class.java) { Keys.parse("k", b, "") }.wrong)
+            assertTrue(assertThrows(NeedPassphrase::class.java) { Keys.parse("k", b, "nope") }.wrong)
+            assertEquals(last, Keys.parse("k", b, "s3cret").publicKey.split(' ')[1])
+        }
+    }
+    @Test fun readsPutty() {
+        org.junit.Assume.assumeTrue(java.io.File("/usr/bin/puttygen").exists())
+        keygen("-t", "ed25519", "-N", "")
+        for (v in listOf("2", "3")) {
+            val o = java.io.File(lastFile.path + v + ".ppk")
+            assertEquals(0, ProcessBuilder("puttygen", lastFile.path, "-O", "private", "--ppk-param", "version=$v", "-o", o.path).start().waitFor())
+            assertEquals("ppk $v", last, Keys.parse("k", o.readBytes(), "").publicKey.split(' ')[1])
+        }
+    }
+    @Test fun generatedKeysLoadAgain() {
+        for (rsa in listOf(false, true)) { val k = Keys.generate("手机 a'b", rsa); assertEquals(k.fingerprint, Keys.parse("x", k.privateKey.toByteArray(), "").fingerprint); assertFalse("'" in k.publicKey) }
+    }
+    @Test fun oldInlineKeysMoveToTheKeyList() {
+        val pem = String(keygen("-t", "ed25519", "-N", ""))
+        val d = Keys.migrate(AppData(servers = listOf(Server(id = "1", name = "a", privateKey = pem), Server(id = "2", name = "b", privateKey = pem), Server(id = "3", privateKey = "broken"))))
+        assertEquals(1, d.keys.size); assertEquals(d.keys[0].id, d.servers[0].keyId); assertEquals(d.keys[0].id, d.servers[1].keyId); assertEquals("", d.servers[0].privateKey)
+        assertEquals("broken", d.servers[2].privateKey)
+    }
+    @Test fun pastedTargets() {
+        fun f(t: String) = parseTarget(t, Server())?.let { "${it.user}@${it.host}:${it.port}" }
+        assertEquals("root@1.2.3.4:2200", f("ssh -p 2200 root@1.2.3.4")); assertEquals("bob@h.example:22", f("ssh -i ~/.ssh/id bob@h.example")); assertEquals("amy@h:23", f("ssh h -l amy -p23"))
+        assertEquals("u@h.io:2022", f("ssh://u@h.io:2022/")); assertEquals("u@1.1.1.1:222", f("u@1.1.1.1:222")); assertEquals("u@2001:db8::1:22", f("u@2001:db8::1"))
+        assertNull(f("example.com")); assertNull(f("ssh -p 22"))
+    }
 }

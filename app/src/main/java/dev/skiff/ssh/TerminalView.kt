@@ -52,15 +52,20 @@ class TerminalView(ctx: Context) : View(ctx) {
 
     fun bind(s: TermSession) {
         if (session === s) return
-        session?.onUpdate = null
+        release()
         session = s
         offset = 0; composing = ""; clearSelection()
-        s.onUpdate = { postInvalidateOnAnimation() }
+        s.onUpdate = redraw
         layoutGrid()
         invalidate()
     }
 
-    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); session?.onUpdate = null; session = null }
+    private val redraw: () -> Unit = { postInvalidateOnAnimation() }
+
+    /** During a page transition two views may show one session; only drop our own callback. */
+    private fun release() { session?.let { if (it.onUpdate === redraw) it.onUpdate = null }; session = null }
+
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); release() }
 
     fun style(c: TermColors, sp: Int) {
         val size = sp * resources.displayMetrics.scaledDensity

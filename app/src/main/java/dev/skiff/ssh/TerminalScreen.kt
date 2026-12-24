@@ -60,16 +60,16 @@ fun TerminalScreen(data: AppData) {
     Column(Modifier.fillMaxSize().imePadding()) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(cur?.server?.title ?: tr("终端", "Terminal"), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (sel != null) IconButton({ ctx.copy(sel!!); view?.clearSelection() }) { Icon(Icons.Default.ContentCopy, tr("复制", "Copy")) }
+            if (sel != null) SpringIconButton({ ctx.copy(sel!!); view?.clearSelection() }) { Icon(Icons.Default.ContentCopy, tr("复制", "Copy")) }
             if (cur != null) {
-                IconButton({
+                SpringIconButton({
                     ctx.getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.let { cur.paste(it.toString()) }
                 }) { Icon(Icons.Default.ContentPaste, tr("粘贴", "Paste")) }
-                if (cur.status == Status.OFFLINE) IconButton({ cur.connect() }) { Icon(Icons.Default.Refresh, tr("重连", "Reconnect")) }
-                IconButton({ Sessions.close(cur) }) { Icon(Icons.Default.LinkOff, tr("关闭会话", "Close session"), tint = cs.error) }
+                if (cur.status == Status.OFFLINE) SpringIconButton({ cur.connect() }, spin = 360f) { Icon(Icons.Default.Refresh, tr("重连", "Reconnect")) }
+                SpringIconButton({ Sessions.close(cur) }) { Icon(Icons.Default.LinkOff, tr("关闭会话", "Close session"), tint = cs.error) }
             }
             Box {
-                IconButton({ pick = true }) { Icon(Icons.Default.Add, tr("新会话", "New session")) }
+                SpringIconButton({ pick = true }) { Icon(Icons.Default.Add, tr("新会话", "New session")) }
                 DropdownMenu(pick, { pick = false }) {
                     data.servers.forEach { s -> DropdownMenuItem({ Text(s.title) }, { pick = false; Sessions.open(s) }) }
                     if (data.servers.isEmpty()) DropdownMenuItem({ Text(tr("请先添加服务器", "Add a server first")) }, { pick = false; Nav.push(Screen.Edit(null)) })
@@ -77,20 +77,20 @@ fun TerminalScreen(data: AppData) {
             }
         }
         if (Sessions.list.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp)) {
-            Sessions.list.forEachIndexed { i, s -> FilterChip(s === cur, { Sessions.current = s }, { Text("${i + 1} ${s.server.title}") }) }
+            Sessions.list.forEachIndexed { i, s -> SpringChip(s === cur, { Sessions.current = s }, { Text("${i + 1} ${s.server.title}") }) }
         }
         if (cur == null) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(8.dp)) {
                 Text(tr("选择服务器打开终端", "Pick a server to open a terminal"), color = cs.onSurfaceVariant)
                 data.servers.forEach { s ->
                     ListItem({ Text(s.title) }, Modifier.clip(RoundedCornerShape(20.dp)), supportingContent = { Text("${s.user}@${s.host}") },
-                        leadingContent = { Icon(Icons.Default.Terminal, null) }, trailingContent = { FilledTonalButton({ Sessions.open(s) }) { Text(tr("连接", "Connect")) } },
+                        leadingContent = { Icon(Icons.Default.Terminal, null) }, trailingContent = { SpringTonalButton({ Sessions.open(s) }, burst = true) { Text(tr("连接", "Connect")) } },
                         colors = ListItemDefaults.colors(cs.surfaceContainerLow))
                 }
             }
             return@Column
         }
-        if (cur.status == Status.CONNECTING) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (cur.status == Status.CONNECTING) WavyLine()
         cur.error?.let { Text(it, Modifier.padding(horizontal = 16.dp), color = cs.error, style = MaterialTheme.typography.bodySmall) }
         AndroidView(
             { TerminalView(it).also { v -> view = v } },
@@ -109,28 +109,15 @@ fun TerminalScreen(data: AppData) {
 
 @Composable
 private fun KeyBar(s: TermSession) {
-    Row(Modifier.horizontalScroll(rememberScrollState()).padding(8.dp), Arrangement.spacedBy(6.dp)) {
-        @Composable
-        fun key(t: String, on: Boolean = false, f: () -> Unit) = Surface(
-            f, shape = RoundedCornerShape(50), color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer
-        ) { Text(t, Modifier.padding(horizontal = 16.dp, vertical = 10.dp), style = MaterialTheme.typography.labelLarge) }
-        key("Tab") { s.send("\t") }
-        key("Esc") { s.send("\u001b") }
-        key("Ctrl", s.ctrl) { s.ctrl = !s.ctrl }
-        key("Alt", s.alt) { s.alt = !s.alt }
-        key("^C") { s.send("\u0003") }
-        key("↑") { s.arrow('A') }
-        key("↓") { s.arrow('B') }
-        key("←") { s.arrow('D') }
-        key("→") { s.arrow('C') }
-        listOf("/", "-", "|", "~").forEach { c -> key(c) { s.type(c) } }
-        key("Home") { s.arrow('H') }
-        key("End") { s.arrow('F') }
-        key("PgUp") { s.send("\u001b[5~") }
-        key("PgDn") { s.send("\u001b[6~") }
-        key("^D") { s.send("\u0004") }
-        key("^Z") { s.send("\u001a") }
-    }
+    fun k(t: String, on: Boolean = false, f: () -> Unit) = Triple(t, on, f)
+    KeyRow(
+        listOf(
+            k("Tab") { s.send("\t") }, k("Esc") { s.send("\u001b") }, k("Ctrl", s.ctrl) { s.ctrl = !s.ctrl }, k("Alt", s.alt) { s.alt = !s.alt }, k("^C") { s.send("\u0003") },
+            k("↑") { s.arrow('A') }, k("↓") { s.arrow('B') }, k("←") { s.arrow('D') }, k("→") { s.arrow('C') },
+            k("/") { s.type("/") }, k("-") { s.type("-") }, k("|") { s.type("|") }, k("~") { s.type("~") },
+            k("Home") { s.arrow('H') }, k("End") { s.arrow('F') }, k("PgUp") { s.send("\u001b[5~") }, k("PgDn") { s.send("\u001b[6~") }, k("^D") { s.send("\u0004") }, k("^Z") { s.send("\u001a") },
+        ), Modifier.horizontalScroll(rememberScrollState()).padding(8.dp)
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -152,21 +139,21 @@ fun LensSheet(h: Hit, dismiss: () -> Unit) {
             Text(h.value, style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Monospace, maxLines = 3, overflow = TextOverflow.Ellipsis)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val host = Lens.host(h)
-                AssistChip({ ctx.copy(h.value) }, { Text(tr("复制", "Copy")) })
-                if (h.kind == Kind.URL) AssistChip({ runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(h.value))) } }, { Text(tr("浏览器打开", "Open")) })
+                SpringAssistChip({ ctx.copy(h.value) }, { Text(tr("复制", "Copy")) })
+                if (h.kind == Kind.URL) SpringAssistChip({ runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(h.value))) } }, { Text(tr("浏览器打开", "Open")) })
                 if (h.kind == Kind.DOMAIN || h.kind == Kind.URL) {
-                    AssistChip({ run { Net.dns(host) } }, { Text("DNS") }, enabled = !busy)
-                    AssistChip({ run { Net.tls(host) } }, { Text(tr("TLS 证书", "TLS certificate")) }, enabled = !busy)
+                    SpringAssistChip({ run { Net.dns(host) } }, { Text("DNS") }, enabled = !busy)
+                    SpringAssistChip({ run { Net.tls(host) } }, { Text(tr("TLS 证书", "TLS certificate")) }, enabled = !busy)
                 }
-                if (h.kind == Kind.IP) AssistChip({ run { Net.ip(h.value) } }, { Text(tr("IP 归属", "IP lookup")) }, enabled = !busy)
-                if (h.kind != Kind.PERM) AssistChip({ run { Net.whois(host) } }, { Text("WHOIS") }, enabled = !busy)
+                if (h.kind == Kind.IP) SpringAssistChip({ run { Net.ip(h.value) } }, { Text(tr("IP 归属", "IP lookup")) }, enabled = !busy)
+                if (h.kind != Kind.PERM) SpringAssistChip({ run { Net.whois(host) } }, { Text("WHOIS") }, enabled = !busy)
             }
             if (h.kind == Kind.PERM) KV(tr("八进制", "Octal"), Perm.octal(h.value).orEmpty())
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (busy) WavyLine()
             out?.let { Output(it) }
             Text(tr("相关命令（点按复制，不会自动执行）", "Related commands (tap to copy; nothing runs)"), style = MaterialTheme.typography.labelLarge)
             Lens.commands(h).forEach { c ->
-                Surface({ ctx.copy(c) }, shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
+                Surface(Modifier.fillMaxWidth().bouncy { ctx.copy(c) }, RoundedCornerShape(12.dp), MaterialTheme.colorScheme.surfaceContainerHighest) {
                     Text(c, Modifier.padding(12.dp), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
                 }
             }
@@ -219,9 +206,9 @@ fun DockerScreen(data: AppData, id: String) {
         }
     }
     LaunchedEffect(id) { while (true) { load(); delay(8000) } }
-    Page("Docker · ${s.title}", { IconButton({ scope.launch { load() } }) { Icon(Icons.Default.Refresh, tr("刷新", "Refresh")) } }) {
+    Page("Docker · ${s.title}", { SpringIconButton({ scope.launch { load() } }, spin = 360f) { Icon(Icons.Default.Refresh, tr("刷新", "Refresh")) } }) {
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (list == null && error == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            if (list == null && error == null) item { WavyLine() }
             error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
             if (list?.isEmpty() == true) item { Text(tr("没有容器", "No containers")) }
             items(list.orEmpty(), key = { it.id }) { c ->
@@ -230,14 +217,14 @@ fun DockerScreen(data: AppData, id: String) {
                     Text(c.image, style = MaterialTheme.typography.bodyMedium)
                     Text(c.status, color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     if (c.ports.isNotBlank()) Text(c.ports, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-                    if (busy == c.id) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (busy == c.id) WavyLine()
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (on) {
-                            TextButton({ stopping = c to "stop" }, enabled = busy == null) { Text(tr("停止", "Stop"), color = MaterialTheme.colorScheme.error) }
-                            TextButton({ stopping = c to "restart" }, enabled = busy == null) { Text(tr("重启", "Restart")) }
-                        } else TextButton({ act(c, "start") }, enabled = busy == null) { Text(tr("启动", "Start")) }
+                            SpringTextButton({ stopping = c to "stop" }, enabled = busy == null) { Text(tr("停止", "Stop"), color = MaterialTheme.colorScheme.error) }
+                            SpringTextButton({ stopping = c to "restart" }, enabled = busy == null) { Text(tr("重启", "Restart")) }
+                        } else SpringTextButton({ act(c, "start") }, enabled = busy == null) { Text(tr("启动", "Start")) }
                         Spacer(Modifier.weight(1f))
-                        FilledTonalButton({ Nav.push(Screen.Logs(id, c.id, c.name)) }) { Text(tr("日志", "Logs")) }
+                        SpringTonalButton({ Nav.push(Screen.Logs(id, c.id, c.name)) }) { Text(tr("日志", "Logs")) }
                     }
                 }
             }
@@ -289,7 +276,7 @@ fun LogsScreen(s: Screen.Logs) {
     }
     LaunchedEffect(lines.lastOrNull()?.first, follow) { if (follow && lines.isNotEmpty()) state.scrollToItem(lines.size - 1) }
     LaunchedEffect(state.isScrollInProgress) { if (state.isScrollInProgress) follow = !state.canScrollForward }
-    Page(s.name, { IconButton({ follow = !follow }) { Icon(if (follow) Icons.Default.PauseCircle else Icons.Default.VerticalAlignBottom, tr("自动滚动", "Follow")) } }) {
+    Page(s.name, { SpringIconButton({ follow = !follow }) { MorphIcon(if (follow) Icons.Default.PauseCircle else Icons.Default.VerticalAlignBottom, tr("自动滚动", "Follow")) } }) {
         Column {
             error?.let { Text(it, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error) }
             LazyColumn(state = state, contentPadding = PaddingValues(horizontal = 12.dp)) {

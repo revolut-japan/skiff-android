@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,8 +55,8 @@ private fun tools() = listOf(
 @Composable
 fun ToolsScreen() {
     LazyVerticalGrid(GridCells.Adaptive(150.dp), contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        items(tools(), key = { it.key }) { t ->
-            Card({ Nav.push(Screen.Tool(t.key)) }, shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLow)) {
+        itemsIndexed(tools(), key = { _, t -> t.key }) { i, t ->
+            SpringCard({ Nav.push(Screen.Tool(t.key)) }, Modifier.appear(i), 24.dp) {
                 Column(Modifier.padding(18.dp).fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
                     Icon(t.icon, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
                     Text(t.title, style = MaterialTheme.typography.titleMedium)
@@ -93,11 +93,11 @@ private fun Query(label: String, note: String?, f: (String) -> String) {
     val scope = rememberCoroutineScope()
     Field(label, q, type = KeyboardType.Uri) { q = it }
     if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Button({
+    SpringButton({
         busy = true; out = null
         scope.launch { out = withContext(Dispatchers.IO) { runCatching { f(q.trim()) }.getOrElse { SshLink.explain(it) } }; busy = false }
     }, enabled = !busy) { Text(tr("查询", "Look up")) }
-    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    if (busy) WavyLine()
     out?.let { Output(it) }
 }
 
@@ -120,7 +120,7 @@ private fun CronTool() {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(tr("每 5 分钟", "Every 5 min") to "*/5 * * * *", tr("每小时", "Hourly") to "0 * * * *", tr("每天 3 点", "Daily 03:00") to "0 3 * * *",
             tr("工作日 9 点", "Weekdays 09:00") to "0 9 * * 1-5", tr("每周日", "Sundays") to "0 0 * * 0", tr("每月 1 日", "Monthly") to "0 0 1 * *")
-            .forEach { (t, v) -> FilterChip(e == v, { e = v }, { Text(t) }) }
+            .forEach { (t, v) -> SpringChip(e == v, { e = v }, { Text(t) }) }
     }
     val p = e.split(' ').let { x -> List(5) { x.getOrElse(it) { "*" } } }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -136,7 +136,7 @@ private fun CronTool() {
             val n = remember(e) { c.next(LocalDateTime.now(), 5) }
             if (n.isEmpty()) Text(tr("永远不会执行", "Never runs")) else n.forEach { Text(it.format(f)) }
         }
-        Button({ ctx.copy(line) }) { Text(tr("复制", "Copy")) }
+        SpringButton({ ctx.copy(line) }) { Text(tr("复制", "Copy")) }
     }
 }
 
@@ -182,7 +182,7 @@ private fun RegexTool() {
 private fun BaseTool() {
     var v by rememberSaveable { mutableStateOf("255") }
     var b by rememberSaveable { mutableIntStateOf(10) }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(2, 8, 10, 16).forEach { x -> FilterChip(b == x, { b = x }, { Text("$x") }) } }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(2, 8, 10, 16).forEach { x -> SpringChip(b == x, { b = x }, { Text("$x") }) } }
     Field(tr("数值", "Value"), v, type = KeyboardType.Uri) { v = it }
     Bases.convert(v, b)?.let { r -> Section(tr("结果", "Result")) { r.forEach { KV(it.first, it.second) } } } ?: Bad()
 }
@@ -192,7 +192,7 @@ private fun TimeTool() {
     var v by rememberSaveable { mutableStateOf((System.currentTimeMillis() / 1000).toString()) }
     val f = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
     Field(tr("时间戳（秒/毫秒）或 yyyy-MM-dd HH:mm:ss", "Timestamp (s/ms) or yyyy-MM-dd HH:mm:ss"), v) { v = it }
-    TextButton({ v = (System.currentTimeMillis() / 1000).toString() }) { Text(tr("现在", "Now")) }
+    SpringTextButton({ v = (System.currentTimeMillis() / 1000).toString() }) { Text(tr("现在", "Now")) }
     val t = v.trim()
     val i = runCatching {
         t.toLongOrNull()?.let { if (it > 99_999_999_999 || it < -99_999_999_999) Instant.ofEpochMilli(it) else Instant.ofEpochSecond(it) }
@@ -220,7 +220,7 @@ private fun PermTool() {
             Text(n, Modifier.weight(1f))
             listOf(4 to tr("读", "Read"), 2 to tr("写", "Write"), 1 to tr("执行", "Exec")).forEach { (bit, t) ->
                 val d = digits[g] - '0'
-                FilterChip(d and bit != 0, { o = o.dropLast(3) + digits.replaceRange(g, g + 1, "${d xor bit}") }, { Text(t) }, Modifier.padding(start = 6.dp))
+                SpringChip(d and bit != 0, { o = o.dropLast(3) + digits.replaceRange(g, g + 1, "${d xor bit}") }, { Text(t) }, Modifier.padding(start = 6.dp))
             }
         }
     }
@@ -237,7 +237,7 @@ private fun Reference(all: List<Entry>) {
             items(shown, key = { it.name }) { e ->
                 ListItem({ Text(e.name, fontFamily = FontFamily.Monospace) },
                     supportingContent = { Column { Text(tr(e.zh, e.en)); Text(e.example, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.primary) } },
-                    trailingContent = { IconButton({ ctx.copy(e.example) }) { Icon(Icons.Default.ContentCopy, tr("复制", "Copy")) } })
+                    trailingContent = { SpringIconButton({ ctx.copy(e.example) }) { Icon(Icons.Default.ContentCopy, tr("复制", "Copy")) } })
             }
         }
     }

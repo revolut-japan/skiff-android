@@ -2,14 +2,37 @@
 # Installs the release build on the running emulator and drives it against the local sshd.
 set -u
 mkdir -p out
+PKG=dev.skiff.ssh
+run() { # name, test method, extra args
+  local name=$1 method=$2; shift 2
+  timeout 600 adb shell am instrument -w -e pw "$E2E_PW" -e key "$E2E_KEY" "$@" -e class "$PKG.EndToEndTest#$method" $PKG.test/androidx.test.runner.AndroidJUnitRunner | tee "out/$name.txt"
+  grep -q '^OK (' "out/$name.txt" || FAILED="$FAILED $name"
+}
+anim() { for k in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $k "$1"; done; }
+FAILED=""
 adb install -r app/build/outputs/apk/release/app-release.apk || exit 1
 adb install -r app/build/outputs/apk/androidTest/release/app-release-androidTest.apk || exit 1
-adb shell pm grant dev.skiff.ssh android.permission.POST_NOTIFICATIONS
+adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
 # a slow emulator launcher must not cover the app with its own "not responding" dialog
 adb shell settings put global hide_error_dialogs 1
+echo "$E2E_KEY" | base64 -d > /tmp/ci_key && adb push /tmp/ci_key /sdcard/Download/ci_key
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/ci_key > /dev/null
 adb logcat -c
-timeout 720 adb shell am instrument -w -e pw "$E2E_PW" -e key "$E2E_KEY" dev.skiff.ssh.test/androidx.test.runner.AndroidJUnitRunner | tee out/result.txt
+anim 0
+run everything everything
+run form formInputMethodBackgroundAndLookups
+run keys keysAndPrompts
+anim 1
+adb shell screenrecord --size 720x1600 --bit-rate 6000000 --time-limit 170 /sdcard/motion.mp4 &
+run motion motionTour
+adb shell pkill -INT screenrecord; sleep 3
+adb pull /sdcard/motion.mp4 out/motion.mp4
+adb pull "/sdcard/Android/data/$PKG/files/." out/
+# the same tour on an unfolded foldable
+adb shell rm -rf "/sdcard/Android/data/$PKG/files/*"
+adb shell wm size 1890x1960; adb shell wm density 400; sleep 3
+run foldable motionTour -e palette FF8C4F12
+mkdir -p out/foldable; adb pull "/sdcard/Android/data/$PKG/files/." out/foldable/
 adb exec-out screencap -p > out/last.png
-adb pull /sdcard/Android/data/dev.skiff.ssh/files/. out/
-adb logcat -d '*:W' | grep -E 'skiff|Skiff|AndroidRuntime' | tail -150 > out/logcat.txt
-grep -q '^OK (' out/result.txt
+adb logcat -d '*:W' | grep -E 'skiff|Skiff|AndroidRuntime' | tail -200 > out/logcat.txt
+[ -z "$FAILED" ] || { echo "FAILED:$FAILED"; exit 1; }

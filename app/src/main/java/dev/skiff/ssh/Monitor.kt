@@ -71,7 +71,7 @@ object Monitor {
 
     /** Connection-relevant fields only, so editing alerts or names doesn't drop the link. */
     private fun key(s: Server, all: List<Server>, depth: Int = 0): Any = listOf(
-        s.host, s.port, s.user, s.password, s.privateKey, s.passphrase,
+        s.host, s.port, s.user, s.password, s.privateKey, s.passphrase, s.keyId, Store.now.keys.find { it.id == s.keyId }?.fingerprint,
         s.bastionId?.takeIf { depth < 8 }?.let { b -> all.find { it.id == b }?.let { key(it, all, depth + 1) } ?: "missing" },
     )
 

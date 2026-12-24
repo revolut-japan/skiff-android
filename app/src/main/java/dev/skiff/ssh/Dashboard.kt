@@ -1,5 +1,10 @@
 package dev.skiff.ssh
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
@@ -7,7 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -60,11 +65,11 @@ fun DashboardScreen(data: AppData) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("我的服务器", "My Servers"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    FilledTonalIconButton({ Nav.push(Screen.Edit(null)) }) { Icon(Icons.Default.Add, tr("添加服务器", "Add server")) }
+                    SpringIconButton({ Nav.push(Screen.Edit(null)) }, tonal = true, spin = 90f) { Icon(Icons.Default.Add, tr("添加服务器", "Add server")) }
                 }
                 if (groups.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(group == null, { group = null }, { Text(tr("全部", "All")) })
-                    groups.forEach { g -> FilterChip(group == g, { group = g }, { Text(g) }) }
+                    SpringChip(group == null, { group = null }, { Text(tr("全部", "All")) })
+                    groups.forEach { g -> SpringChip(group == g, { group = g }, { Text(g) }) }
                 }
             }
         }
@@ -73,10 +78,10 @@ fun DashboardScreen(data: AppData) {
                 Icon(Icons.Default.Dns, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
                 Text(tr("还没有服务器", "No servers yet"), style = MaterialTheme.typography.titleMedium)
                 Text(tr("填写 SSH 地址即可开始监控，服务器上无需安装任何东西。", "Enter an SSH address to start. Nothing to install on the server."), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button({ Nav.push(Screen.Edit(null)) }) { Text(tr("添加服务器", "Add server")) }
+                SpringButton({ Nav.push(Screen.Edit(null)) }) { Text(tr("添加服务器", "Add server")) }
             }
         }
-        items(shown, key = { it.id }) { s -> ServerCard(s, states[s.id] ?: ServerState(), data.settings.badges, { alertFor = s }, { deleting = s }) }
+        itemsIndexed(shown, key = { _, s -> s.id }) { i, s -> ServerCard(Modifier.animateItem(Motion.effects(), Motion.default(), Motion.effects()).appear(i), s, states[s.id] ?: ServerState(), data.settings.badges, { alertFor = s }, { deleting = s }) }
     }
     alertFor?.let { AlertDialogFor(it) { alertFor = null } }
     deleting?.let { s ->
@@ -93,9 +98,9 @@ fun DashboardScreen(data: AppData) {
 }
 
 @Composable
-fun Confirm(title: String, text: String, dismiss: () -> Unit, ok: () -> Unit) = AlertDialog(
-    dismiss, { TextButton({ ok(); dismiss() }) { Text(tr("确定", "OK"), color = MaterialTheme.colorScheme.error) } },
-    dismissButton = { TextButton(dismiss) { Text(tr("取消", "Cancel")) } }, title = { Text(title) }, text = { Text(text) })
+fun Confirm(title: String, text: String, dismiss: () -> Unit, ok: () -> Unit) = SpringDialog(
+    dismiss, { SpringTextButton({ ok(); dismiss() }) { Text(tr("确定", "OK"), color = MaterialTheme.colorScheme.error) } },
+    dismissButton = { SpringTextButton(dismiss) { Text(tr("取消", "Cancel")) } }, title = { Text(title) }, danger = true) { Text(text) }
 
 @Composable
 private fun Overview(data: AppData, states: Map<String, ServerState>) {
@@ -117,21 +122,21 @@ private fun RowScope.Tile(icon: ImageVector, n: Int, label: String, tint: Color)
     Surface(Modifier.weight(1f), RoundedCornerShape(20.dp), MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(icon, null, tint = tint)
-            Text("$n", style = MaterialTheme.typography.headlineMedium, color = tint, fontWeight = FontWeight.Bold)
+            RollingNumber(n, MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold), tint)
             Text(label, style = MaterialTheme.typography.labelMedium)
         }
     }
 }
 
 @Composable
-private fun ServerCard(s: Server, st: ServerState, badges: Set<String>, onAlert: () -> Unit, onDelete: () -> Unit) {
+private fun ServerCard(mod: Modifier, s: Server, st: ServerState, badges: Set<String>, onAlert: () -> Unit, onDelete: () -> Unit) {
     val m = st.metrics
-    Card({ Nav.push(Screen.Detail(s.id)) }, shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLow)) {
+    SpringCard({ Nav.push(Screen.Detail(s.id)) }, mod) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(s.title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                IconButton({ Nav.push(Screen.Docker(s.id)) }) { Icon(Icons.Default.ViewInAr, "Docker", tint = MaterialTheme.colorScheme.primary) }
-                IconButton({ Sessions.open(s); Nav.tab = 1 }) { Icon(Icons.Default.Terminal, tr("打开终端", "Open terminal"), tint = MaterialTheme.colorScheme.primary) }
+                SpringIconButton({ Nav.push(Screen.Docker(s.id)) }) { Icon(Icons.Default.ViewInAr, "Docker", tint = MaterialTheme.colorScheme.primary) }
+                SpringIconButton({ Sessions.open(s); Nav.tab = 1 }, burst = true) { Icon(Icons.Default.Terminal, tr("打开终端", "Open terminal"), tint = MaterialTheme.colorScheme.primary) }
                 StatusPill(st.status)
             }
             if (st.status == Status.OFFLINE) st.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
@@ -146,14 +151,14 @@ private fun ServerCard(s: Server, st: ServerState, badges: Set<String>, onAlert:
                     Speed(Icons.Default.Upload, tr("上传", "Upload"), m.txRate, m.tx)
                     Speed(Icons.Default.Download, tr("下载", "Download"), m.rxRate, m.rx)
                 }
-            } else if (st.status == Status.CONNECTING) LinearProgressIndicator(Modifier.fillMaxWidth())
+            } else if (st.status == Status.CONNECTING) WavyLine()
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onAlert, contentPadding = PaddingValues(horizontal = 14.dp)) {
-                    Icon(if (s.alert.enabled) Icons.Default.NotificationsActive else Icons.Default.NotificationsNone, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("告警", "Alert"))
+                SpringTonalButton(onAlert, contentPadding = PaddingValues(horizontal = 14.dp)) {
+                    MorphIcon(if (s.alert.enabled) Icons.Default.NotificationsActive else Icons.Default.NotificationsNone, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("告警", "Alert"))
                 }
                 Spacer(Modifier.weight(1f))
-                IconButton({ Nav.push(Screen.Edit(s.id)) }) { Icon(Icons.Default.Edit, tr("编辑", "Edit")) }
-                IconButton(onDelete) { Icon(Icons.Default.Delete, tr("删除", "Delete"), tint = MaterialTheme.colorScheme.error) }
+                SpringIconButton({ Nav.push(Screen.Edit(s.id)) }) { Icon(Icons.Default.Edit, tr("编辑", "Edit")) }
+                DeleteButton(onDelete)
             }
         }
     }
@@ -178,7 +183,7 @@ private fun RowScope.Gauge(label: String, pct: Float, sub: String, color: Color)
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
         Text("${pct.toInt()}%", style = MaterialTheme.typography.labelLarge, color = c)
     }
-    LinearProgressIndicator({ pct / 100f }, Modifier.fillMaxWidth().padding(vertical = 4.dp).height(8.dp), color = c, trackColor = MaterialTheme.colorScheme.surfaceContainerHighest)
+    SpringBar(pct / 100f, c, Modifier.fillMaxWidth().padding(vertical = 4.dp).height(8.dp))
     Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
 }
 
@@ -232,15 +237,15 @@ private fun Badges(st: ServerState, on: Set<String>) {
 private fun AlertDialogFor(s: Server, dismiss: () -> Unit) {
     var a by remember { mutableStateOf(s.alert) }
     val act = LocalContext.current as? MainActivity
-    AlertDialog(
+    SpringDialog(
         dismiss, {
-            Button({
+            SpringButton({
                 Store.update { d -> d.copy(servers = d.servers.map { if (it.id == s.id) it.copy(alert = a) else it }) }
                 if (a.enabled) act?.requestNotifications()
                 dismiss()
             }) { Text(tr("保存", "Save")) }
         },
-        dismissButton = { TextButton(dismiss) { Text(tr("取消", "Cancel")) } },
+        dismissButton = { SpringTextButton(dismiss) { Text(tr("取消", "Cancel")) } },
         icon = { Icon(Icons.Default.Notifications, null) }, title = { Text(tr("告警设置", "Alert settings")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -269,7 +274,7 @@ fun Toggle(title: String, sub: String?, on: Boolean, enabled: Boolean = true, se
         Text(title)
         if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    Switch(on, set, enabled = enabled)
+    SpringSwitch(on, set, enabled)
 }
 
 // ---- detail ----
@@ -280,9 +285,9 @@ fun DetailScreen(data: AppData, id: String) {
     val st = states[id] ?: ServerState()
     val m = st.metrics
     Page(s.title, actions = {
-        IconButton({ Monitor.retry(id) }) { Icon(Icons.Default.Refresh, tr("重新连接", "Reconnect")) }
-        IconButton({ Nav.push(Screen.Docker(id)) }) { Icon(Icons.Default.ViewInAr, "Docker") }
-        IconButton({ Sessions.open(s); Nav.stack.clear(); Nav.tab = 1 }) { Icon(Icons.Default.Terminal, tr("终端", "Terminal")) }
+        SpringIconButton({ Monitor.retry(id) }, spin = 360f) { Icon(Icons.Default.Refresh, tr("重新连接", "Reconnect")) }
+        SpringIconButton({ Nav.push(Screen.Docker(id)) }) { Icon(Icons.Default.ViewInAr, "Docker") }
+        SpringIconButton({ Sessions.open(s); Nav.stack.clear(); Nav.tab = 1 }) { Icon(Icons.Default.Terminal, tr("终端", "Terminal")) }
     }) {
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
@@ -318,7 +323,7 @@ fun DetailScreen(data: AppData, id: String) {
                     Section(tr("挂载点", "Mounts")) {
                         m.mounts.forEach { d ->
                             KV(d.path, "${bytes(d.usedKb * 1024.0)} / ${bytes(d.totalKb * 1024.0)} · ${d.pct.toInt()}%")
-                            LinearProgressIndicator({ d.pct / 100 }, Modifier.fillMaxWidth())
+                            SpringBar(d.pct / 100, MaterialTheme.colorScheme.primary, Modifier.fillMaxWidth())
                         }
                     }
                 }
@@ -370,55 +375,80 @@ private fun ChartCard(title: String, now: String, v: List<Float>, max: Float?, c
 
 // ---- edit ----
 @Composable
-fun EditScreen(data: AppData, id: String?) {
-    val original = remember(id) { data.servers.find { it.id == id } }
-    var s by remember { mutableStateOf(original ?: Server()) }
-    var port by remember { mutableStateOf(s.port.toString()) }
+fun EditScreen(data: AppData, page: Screen.Edit) {
+    val original = remember(page) { data.servers.find { it.id == page.id } }
+    remember(page) {
+        if (page.draft.value == null) (original ?: Server()).let { page.draft.value = it; page.port.value = it.port.toString(); page.byKey.value = it.keyId != null }
+        true
+    }
+    val s = page.draft.value!!
+    fun edit(n: Server) { page.draft.value = n }
+    var port by page.port
+    var byKey by page.byKey
+    val keyId = data.keys.find { it.id == s.keyId }?.id ?: data.keys.singleOrNull()?.id
     var show by remember { mutableStateOf(false) }
     var testing by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    var copied by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val ready = s.copy(host = s.host.trim(), user = s.user.trim(), port = port.toIntOrNull() ?: 0)
-    val valid = ready.host.isNotEmpty() && ready.user.isNotEmpty() && ready.port in 1..65535
-    val hidden = if (show) VisualTransformation.None else PasswordVisualTransformation()
-    Page(if (original == null) tr("添加服务器", "Add server") else tr("编辑服务器", "Edit server")) {
+    val import = rememberKeyImporter { edit(page.draft.value!!.copy(keyId = it.id)); byKey = true }
+    val ready = s.copy(host = s.host.trim(), user = s.user.trim(), port = port.toIntOrNull() ?: 0, keyId = keyId.takeIf { byKey })
+    val valid = ready.host.isNotEmpty() && ready.user.isNotEmpty() && ready.port in 1..65535 && (!byKey || ready.keyId != null)
+    Page(if (original == null || copied) tr("添加服务器", "Add server") else tr("编辑服务器", "Edit server"), actions = {
+        if (original != null && !copied) SpringIconButton({ edit(s.copy(id = newId(), name = s.title + tr(" 副本", " copy"))); copied = true }) { Icon(Icons.Default.ContentCopy, tr("复制为新服务器", "Duplicate")) }
+    }) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Field(tr("名称（可选）", "Name (optional)"), s.name) { s = s.copy(name = it) }
+            Field(tr("名称（可选）", "Name (optional)"), s.name) { edit(s.copy(name = it)) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Field(tr("主机", "Host"), s.host, Modifier.weight(2f), KeyboardType.Uri) { s = s.copy(host = it) }
+                Field(tr("主机", "Host"), s.host, Modifier.weight(2f), KeyboardType.Uri) { v ->
+                    // only a paste can be a whole ssh command; typing must not be rewritten
+                    val p = if (v.length - s.host.length > 3) parseTarget(v, s.copy(port = port.toIntOrNull() ?: 22)) else null
+                    edit(p ?: s.copy(host = v))
+                    if (p != null) port = p.port.toString()
+                }
                 Field(tr("端口", "Port"), port, Modifier.weight(1f), KeyboardType.Number) { port = it }
             }
-            Field(tr("用户名", "Username"), s.user, type = KeyboardType.Uri) { s = s.copy(user = it) }
-            OutlinedTextField(s.password, { s = s.copy(password = it) }, Modifier.fillMaxWidth(), label = { Text(tr("密码", "Password")) }, singleLine = true,
-                visualTransformation = hidden, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                trailingIcon = { IconButton({ show = !show }) { Icon(if (show) Icons.Default.VisibilityOff else Icons.Default.Visibility, tr("显示或隐藏", "Show or hide")) } })
-            OutlinedTextField(s.privateKey, { s = s.copy(privateKey = it) }, Modifier.fillMaxWidth(), label = { Text(tr("私钥（粘贴内容，可选）", "Private key (paste, optional)")) }, minLines = 3, maxLines = 6,
-                visualTransformation = hidden, textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-            if (s.privateKey.isNotBlank()) OutlinedTextField(s.passphrase, { s = s.copy(passphrase = it) }, Modifier.fillMaxWidth(), label = { Text(tr("私钥口令（可选）", "Key passphrase (optional)")) }, singleLine = true,
-                visualTransformation = hidden, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-            Field(tr("分组（可选）", "Group (optional)"), s.group) { s = s.copy(group = it.trim()) }
-            Pick(tr("跳板机", "Bastion"), listOf<Pair<String?, String>>(null to tr("直接连接", "Direct")) + data.servers.filter { it.id != s.id }.map { it.id to it.title }, s.bastionId) { s = s.copy(bastionId = it) }
+            Text(tr("可直接粘贴 ssh -p 22 root@1.2.3.4，会自动拆分", "Paste \"ssh -p 22 root@1.2.3.4\" and it is split up for you"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Field(tr("用户名", "Username"), s.user, type = KeyboardType.Uri) { edit(s.copy(user = it)) }
+            SegmentedPill(listOf(tr("密码登录", "Password"), tr("密钥登录", "SSH key")), if (byKey) 1 else 0, { byKey = it == 1 })
+            OutlinedTextField(s.password, { edit(s.copy(password = it)) }, Modifier.fillMaxWidth(),
+                label = { Text(if (byKey) tr("密码（备用，可选）", "Password (fallback, optional)") else tr("密码（留空则打开终端时询问）", "Password (blank: ask when opening a terminal)")) }, singleLine = true,
+                visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                trailingIcon = { SpringIconButton({ show = !show }) { MorphIcon(if (show) Icons.Default.VisibilityOff else Icons.Default.Visibility, tr("显示或隐藏", "Show or hide")) } })
+            AnimatedVisibility(byKey, enter = expandVertically(Motion.default()) + fadeIn(Motion.effects()), exit = shrinkVertically(Motion.default()) + fadeOut(Motion.effects())) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (data.keys.isNotEmpty()) Pick(tr("使用密钥", "Key"), data.keys.map<SshKey, Pair<String?, String>> { it.id to "${it.name} · ${it.type.removePrefix("ssh-")}" }, keyId) { edit(s.copy(keyId = it)) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SpringTonalButton(import) { Icon(Icons.Default.FileOpen, null, Modifier.size(18.dp)); Text(tr(" 导入密钥文件", " Import key file")) }
+                        SpringTextButton({ Nav.push(Screen.KeyList) }) { Text(tr("管理密钥", "Manage keys")) }
+                    }
+                }
+            }
+            Field(tr("分组（可选）", "Group (optional)"), s.group) { edit(s.copy(group = it.trim())) }
+            Pick(tr("跳板机", "Bastion"), listOf<Pair<String?, String>>(null to tr("直接连接", "Direct")) + data.servers.filter { it.id != s.id }.map { it.id to it.title }, s.bastionId) { edit(s.copy(bastionId = it)) }
+            Field(tr("终端启动命令（可选）", "Terminal startup command (optional)"), s.startup, type = KeyboardType.Uri) { edit(s.copy(startup = it)) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton({
+                SpringOutlinedButton({
                     testing = true; result = null
                     scope.launch {
                         result = withContext(Dispatchers.IO) {
-                            runCatching { SshLink.open(ready).let { l -> try { l.exec("uname -srm").trim() } finally { l.close() } } }
+                            runCatching { SshLink.open(ready, interactive = true).let { l -> try { l.exec("uname -srm").trim() } finally { l.close() } } }
                                 .fold({ true to tr("连接成功：$it", "Connected: $it") }, { false to SshLink.explain(it) })
                         }
                         testing = false
                     }
                 }, Modifier.weight(1f), enabled = valid && !testing) { Text(if (testing) tr("连接中…", "Connecting…") else tr("测试连接", "Test")) }
-                Button({
+                SpringButton({
                     Store.update { d -> d.copy(servers = if (d.servers.any { it.id == ready.id }) d.servers.map { if (it.id == ready.id) ready.copy(alert = it.alert) else it } else d.servers + ready) }
                     Nav.pop()
-                }, Modifier.weight(1f), enabled = valid) { Text(tr("保存", "Save")) }
+                }, Modifier.weight(1f), enabled = valid, burst = true) { Text(tr("保存", "Save")) }
             }
-            result?.let { (ok, t) -> Text(t, color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
+            if (testing) WavyLine()
+            result?.let { (ok, t) -> Text(t, Modifier.appear(0), color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
             data.hostKeys[ready.hostAlias]?.let { k ->
                 Section(tr("主机指纹", "Host key")) {
                     Text(fingerprint(k), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-                    TextButton({ Store.update { it.copy(hostKeys = it.hostKeys - ready.hostAlias) } }) { Text(tr("清除（重装系统后使用）", "Clear (after a reinstall)")) }
+                    SpringTextButton({ Store.update { it.copy(hostKeys = it.hostKeys - ready.hostAlias) } }) { Text(tr("清除（重装系统后使用）", "Clear (after a reinstall)")) }
                 }
             }
         }

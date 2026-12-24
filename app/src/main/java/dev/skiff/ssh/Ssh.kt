@@ -124,28 +124,35 @@ class SshLink private constructor(val session: Session, private val parent: SshL
     }
 
     companion object {
-        fun open(server: Server, visited: Set<String> = emptySet()): SshLink {
+        /** [interactive] lets the server ask the user for a password or one-time code. */
+        fun open(server: Server, visited: Set<String> = emptySet(), interactive: Boolean = false): SshLink {
             if (server.id in visited) throw IOException(tr("跳板机配置形成循环", "Bastion loop"))
             val parent = server.bastionId?.let { bid ->
                 val b = Store.now.servers.find { it.id == bid } ?: throw IOException(tr("跳板机不存在", "Bastion not found"))
-                open(b, visited + server.id)
+                open(b, visited + server.id, interactive)
             }
             try {
                 val jsch = JSch()
                 jsch.hostKeyRepository = PinnedKeys
-                if (server.privateKey.isNotBlank()) {
-                    val pem = server.privateKey.trim().replace("\r\n", "\n") + "\n"
-                    jsch.addIdentity("key", pem.toByteArray(), null, server.passphrase.ifEmpty { null }?.toByteArray())
+                val key = server.keyId?.let { id -> Store.now.keys.find { it.id == id } ?: throw IOException(tr("所选密钥已被删除", "The selected key was deleted")) }
+                val pemText = key?.privateKey ?: server.privateKey
+                val pass = key?.passphrase ?: server.passphrase
+                if (pemText.isNotBlank()) {
+                    val pem = pemText.trim().replace("\r\n", "\n") + "\n"
+                    jsch.addIdentity("key", pem.toByteArray(), null, pass.ifEmpty { null }?.toByteArray())
                 }
                 val s = jsch.getSession(server.user, server.host, server.port)
                 s.setHostKeyAlias(server.hostAlias)
-                if (server.password.isNotEmpty()) s.setPassword(server.password)
+                val password = server.password.ifEmpty { Ask.passwords[server.id].orEmpty() }
+                if (password.isNotEmpty()) s.setPassword(password)
+                val prompter = if (interactive) Ask.Prompter(server).also { s.userInfo = it } else null
                 s.setConfig("StrictHostKeyChecking", "yes")
                 s.setConfig("PreferredAuthentications", "publickey,password,keyboard-interactive")
                 if (parent != null) s.setProxy(JumpProxy(parent.session))
                 s.serverAliveInterval = 15_000
                 s.serverAliveCountMax = 3
                 s.connect(15_000)
+                prompter?.typed?.let { Ask.passwords[server.id] = it; Monitor.retry(server.id) }
                 return SshLink(s, parent)
             } catch (e: Exception) {
                 parent?.close()

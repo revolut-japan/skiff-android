@@ -36,7 +36,8 @@ class TermSession(val server: Server) {
             var l: SshLink? = null
             var why: String? = null
             try {
-                l = SshLink.open(Store.now.servers.find { it.id == server.id } ?: server)
+                val target = Store.now.servers.find { it.id == server.id } ?: server
+                l = SshLink.open(target, interactive = true)
                 if (gen != generation) { l.close(); return@launch }
                 link = l
                 val (c, r) = synchronized(term) { term.cols to term.rows }
@@ -49,6 +50,7 @@ class TermSession(val server: Server) {
                 synchronized(term) { if (term.cols != c || term.rows != r) ch.setPtySize(term.cols, term.rows, 0, 0) }
                 status = Status.ONLINE
                 Monitor.reconcile()
+                if (target.startup.isNotBlank()) send(target.startup.trim() + "\r")
                 val buf = ByteArray(16384)
                 while (true) {
                     val n = ins.read(buf)

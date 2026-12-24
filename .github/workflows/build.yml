@@ -17,6 +17,8 @@ jobs:
         env: { KS: "${{ secrets.SKIFF_KEYSTORE_B64 }}" }
         run: |
           if [ -n "$KS" ]; then echo "$KS" | base64 -d > "$RUNNER_TEMP/skiff.p12"; echo "SKIFF_KEYSTORE=$RUNNER_TEMP/skiff.p12" >> "$GITHUB_ENV"; fi
+      - name: PuTTY tools for key format tests
+        run: sudo apt-get update -q && sudo apt-get install -y -q putty-tools
       - name: Build and unit test
         run: gradle --no-daemon testReleaseUnitTest assembleRelease assembleReleaseAndroidTest
       - uses: actions/upload-artifact@v4

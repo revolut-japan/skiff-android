@@ -36,7 +36,7 @@ object Store {
         file = File(ctx.filesDir, "data.bin")
         if (file.exists()) {
             try {
-                flow.value = json.decodeFromString(String(decrypt(masterKey(), file.readBytes())))
+                flow.value = Keys.migrate(json.decodeFromString(String(decrypt(masterKey(), file.readBytes()))))
             } catch (e: Exception) {
                 // Keep the unreadable file instead of overwriting it with empty data.
                 Log.e("Skiff", "cannot read data", e)
