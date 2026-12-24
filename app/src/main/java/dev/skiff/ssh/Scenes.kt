@@ -22,8 +22,10 @@ private val GOLD = Color(0xFFFFC83D)
 private val WOOD = Color(0xFF9A5B2E)
 
 private fun shape(vararg p: Float) = Path().apply { moveTo(p[0], p[1]); for (i in 2 until p.size step 2) lineTo(p[i], p[i + 1]); close() }
-private inline fun DrawScope.at(o: Offset, turn: Float = 0f, size: Float = 1f, crossinline f: DrawScope.() -> Unit) =
-    withTransform({ translate(o.x, o.y); rotate(turn, Offset.Zero); scale(density * size, density * size, Offset.Zero) }) { f() }
+private inline fun DrawScope.at(o: Offset, turn: Float = 0f, crossinline f: DrawScope.() -> Unit) {
+    val k = density
+    withTransform({ translate(o.x, o.y); rotate(turn, Offset.Zero); scale(k, k, Offset.Zero) }) { f() }
+}
 
 /** Terminal: a lighthouse whose beam sweeps across the sky. */
 fun DrawScope.lighthouse(o: Offset, t: Float, night: Boolean) = at(o) {
