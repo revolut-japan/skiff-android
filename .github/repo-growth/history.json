@@ -1,13 +1,84 @@
 {
   "version": 1,
   "repository": "revolut-japan/skiff-android",
-  "updatedAt": "2026-12-24T08:42:25.515Z",
+  "updatedAt": "2026-12-25T11:45:55.842Z",
   "backfilledAt": "",
   "totals": {
-    "downloads": 0,
+    "downloads": 27,
     "clones": 0
   },
-  "assets": {},
+  "assets": {
+    "933405472": {
+      "name": "Skiff-1.1.0.apk",
+      "release": "v1.1.0",
+      "lastSeen": 5,
+      "maximumSeen": 5,
+      "active": true
+    },
+    "933405475": {
+      "name": "SHA256SUMS.txt",
+      "release": "v1.1.0",
+      "lastSeen": 2,
+      "maximumSeen": 2,
+      "active": true
+    },
+    "934081424": {
+      "name": "Skiff-1.2.0.apk",
+      "release": "v1.2.0",
+      "lastSeen": 3,
+      "maximumSeen": 3,
+      "active": true
+    },
+    "934081425": {
+      "name": "SHA256SUMS.txt",
+      "release": "v1.2.0",
+      "lastSeen": 2,
+      "maximumSeen": 2,
+      "active": true
+    },
+    "934338491": {
+      "name": "Skiff-1.2.1.apk",
+      "release": "v1.2.1",
+      "lastSeen": 3,
+      "maximumSeen": 3,
+      "active": true
+    },
+    "934338494": {
+      "name": "SHA256SUMS.txt",
+      "release": "v1.2.1",
+      "lastSeen": 2,
+      "maximumSeen": 2,
+      "active": true
+    },
+    "935608910": {
+      "name": "Skiff-1.3.0.apk",
+      "release": "v1.3.0",
+      "lastSeen": 4,
+      "maximumSeen": 4,
+      "active": true
+    },
+    "935608913": {
+      "name": "SHA256SUMS.txt",
+      "release": "v1.3.0",
+      "lastSeen": 2,
+      "maximumSeen": 2,
+      "active": true
+    },
+    "936733208": {
+      "name": "SHA256SUMS.txt",
+      "release": "v1.3.1",
+      "lastSeen": 1,
+      "maximumSeen": 1,
+      "active": true
+    },
+    "936733211": {
+      "name": "Skiff-1.3.1.apk",
+      "release": "v1.3.1",
+      "lastSeen": 3,
+      "maximumSeen": 3,
+      "active": true
+    }
+  },
   "traffic": {
     "cloneDays": {}
   },
@@ -17,6 +88,12 @@
       "stars": 1,
       "forks": 0,
       "downloads": 0
+    },
+    {
+      "date": "2026-12-25",
+      "stars": 1,
+      "forks": 0,
+      "downloads": 27
     }
   ]
 }
