@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "revolut-japan/skiff-android",
-  "updatedAt": "2027-01-01T13:07:36.000Z",
+  "updatedAt": "2027-01-02T11:43:31.445Z",
   "backfilledAt": "",
   "totals": {
     "downloads": 28,
@@ -133,6 +133,12 @@
     },
     {
       "date": "2027-01-01",
+      "stars": 2,
+      "forks": 0,
+      "downloads": 28
+    },
+    {
+      "date": "2027-01-02",
       "stars": 2,
       "forks": 0,
       "downloads": 28
